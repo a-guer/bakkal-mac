@@ -1,0 +1,65 @@
+name: derle
+
+on:
+  push:
+    branches: [bakkal]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  derle:
+    # macOS 27, Xcode 27 (arm64)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Ortam
+        run: |
+          sw_vers
+          uname -m
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+
+      - name: Çekirdek testleri (swift test)
+        run: swift test
+
+      - name: Applite/Bakkal yalnız Foundation
+        run: |
+          if grep -rnE 'import (SwiftUI|AppKit|Combine|GRDB)' Applite/Bakkal; then
+            echo "::error::Applite/Bakkal yalnız Foundation kullanabilir"
+            exit 1
+          fi
+
+      - name: Uygulamayı derle (ad-hoc imza)
+        run: |
+          xcodebuild -project Applite.xcodeproj -scheme Applite -configuration Release \
+            -derivedDataPath yapi \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            build
+
+      - name: İmza ve Info.plist dökümü
+        run: |
+          app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          echo "uygulama: $app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
+          codesign -dv --verbose=4 "$app" 2>&1
+          codesign -d --entitlements - "$app" 2>&1 || true
+          codesign --verify --deep --strict --verbose=2 "$app"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo -archs "$app/Contents/MacOS/$exe"
+          ditto -c -k --keepParent "$app" yapi/uygulama.zip
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bakkal-app
+          path: yapi/uygulama.zip
+          if-no-files-found: error
+          compression-level: 0

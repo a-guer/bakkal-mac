@@ -10,8 +10,10 @@ permissions:
 
 jobs:
   derle:
-    # macOS 27, Xcode 27 (arm64)
-    runs-on: xcode-27
+    # macOS 26 Intel. arm64 macOS koşucuları (xcode-27) GitHub tarafında kapasite
+    # sıkıntısında: iş "The job was not acquired by Runner of type hosted even after
+    # multiple attempts" ile düşüyordu. Derleme her durumda universal'dır.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -38,11 +40,12 @@ jobs:
         run: |
           xcodebuild -project Applite.xcodeproj -scheme Applite -configuration Release \
             -derivedDataPath yapi \
+            -destination 'generic/platform=macOS' \
             -skipPackagePluginValidation -skipMacroValidation \
             CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             build
 
-      - name: İmza ve Info.plist dökümü
+      - name: İmza, mimari ve Info.plist denetimi
         run: |
           app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
@@ -54,7 +57,14 @@ jobs:
           codesign -d --entitlements - "$app" 2>&1 || true
           codesign --verify --deep --strict --verbose=2 "$app"
           exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
-          lipo -archs "$app/Contents/MacOS/$exe"
+          archs=$(lipo -archs "$app/Contents/MacOS/$exe")
+          echo "mimariler: $archs"
+          for a in arm64 x86_64; do
+            case " $archs " in
+              *" $a "*) ;;
+              *) echo "::error::$exe universal değil: $a yok ($archs)"; exit 1 ;;
+            esac
+          done
           ditto -c -k --keepParent "$app" yapi/uygulama.zip
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -49,16 +49,27 @@ swift test
 ## CI
 
 `.github/workflows/derle.yml` dosyası `bakkal` dalına her itmede ve elle
-tetiklemede (`workflow_dispatch`) çalışır. Koşucu `xcode-27`'dir (macOS 27,
-Xcode 27, arm64). Adımları şunlardır:
+tetiklemede (`workflow_dispatch`) çalışır. Koşucu `macos-26-intel`'dir.
+
+Koşucu başta `xcode-27` (macOS 27, Xcode 27, arm64) idi. Ancak GitHub'ın arm64
+macOS koşucularında kapasite sıkıntısı vardı. İş hiç makine bulamadı ve 15
+dakika sonra şu notla iptal edildi: "The job was not acquired by Runner of type
+hosted even after multiple attempts". Aynı saatte başka depolardaki `macos-26`
+(arm64) işleri de aynı notla düştü: "Due to capacity constraints, jobs
+targeting macOS arm64 runners may experience longer queue times". Intel işleri
+ise çalıştı. Bu yüzden derleme Intel koşucusuna alındı. Uygulama yine universal
+(arm64 + x86_64) derlenir ve CI bunu `lipo -archs` ile denetler.
+
+Adımları şunlardır:
 
 1. Ortam dökümü.
 2. `swift test`.
 3. `Applite/Bakkal` klasörünün yalnız Foundation kullandığının denetimi.
-4. `xcodebuild` ile Release derlemesi. İmza ad-hoc'tur
+4. `xcodebuild` ile Release derlemesi (`generic/platform=macOS`, universal). İmza ad-hoc'tur
    (`CODE_SIGN_IDENTITY=-`, `DEVELOPMENT_TEAM=` boş) ve türetilmiş veri
    `yapi/` altına yazılır.
-5. Info.plist ve `codesign` dökümü.
+5. Info.plist ve `codesign` dökümü. `lipo -archs` çıktısında arm64 ile
+   x86_64'ün ikisi de bulunmazsa adım kırmızı olur.
 6. Zipli `.app`, `bakkal-app` adlı artifact olarak yüklenir.
 
 Uygulama yalnız CI'de derlenir. Bu depoda Xcode projesi gerektiren yerel bir

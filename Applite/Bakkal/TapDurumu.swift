@@ -1,0 +1,36 @@
+// `brew tap-info --json keceli/magaza` çıktısının çözümü. Yalnız Foundation.
+//
+// Çıktı bir JSON dizisidir; her tap için `Tap#to_hash` (Homebrew
+// Library/Homebrew/tap.rb). `installed` ve `name` her zaman vardır; `remote`
+// yalnız kurulu tap'te bulunur.
+import Foundation
+
+/// Keceli Mağaza tap'inin bu Mac'teki durumu.
+struct TapDurumu: Equatable {
+    /// Tap kurulu mu (`brew tap keceli/magaza` yapılmış mı).
+    let kurulu: Bool
+    /// Tap'in git remote'u; mağaza kökü buradan çıkarılır (`magazaKoku`).
+    let remote: String?
+    /// Homebrew 6 tap güveni. Hangi alandan okunacağına Task 3'teki CI
+    /// kanıtıyla karar verilecek; o zamana kadar her zaman `nil`.
+    let guvenilir: Bool?
+
+    static let kuruluDegil = TapDurumu(kurulu: false, remote: nil, guvenilir: nil)
+
+    /// Çözülemeyen, boş ya da `keceli/magaza` girdisi olmayan çıktı
+    /// `kurulu == false` verir.
+    static func coz(_ json: Data) -> TapDurumu {
+        guard let girdiler = try? JSONDecoder().decode([Girdi].self, from: json),
+              let girdi = girdiler.first(where: { $0.name == KeceliMagaza.tap }),
+              girdi.installed == true
+        else { return .kuruluDegil }
+        return TapDurumu(kurulu: true, remote: girdi.remote, guvenilir: nil)
+    }
+
+    /// `Tap#to_hash`'in kullanılan alanları; diğerleri yok sayılır.
+    private struct Girdi: Decodable {
+        let name: String?
+        let installed: Bool?
+        let remote: String?
+    }
+}

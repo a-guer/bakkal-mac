@@ -29,12 +29,10 @@ jobs:
       - name: Çekirdek testleri (swift test)
         run: swift test
 
+      # İzin listesi: Foundation dışında bir modülü içe aktaran her satır hata
+      # (@preconcurrency import X, import struct X.Y ... dahil).
       - name: Applite/Bakkal yalnız Foundation
-        run: |
-          if grep -rnE 'import (SwiftUI|AppKit|Combine|GRDB)' Applite/Bakkal; then
-            echo "::error::Applite/Bakkal yalnız Foundation kullanabilir"
-            exit 1
-          fi
+        run: betikler/yalniz-foundation.sh Applite/Bakkal
 
       - name: Uygulamayı derle (ad-hoc imza)
         run: |

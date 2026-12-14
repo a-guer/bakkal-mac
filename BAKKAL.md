@@ -13,8 +13,10 @@ Türkçedir.
 ## Çekirdek: `Applite/Bakkal/`
 
 Keceli'ye kilitli mantık `Applite/Bakkal/` klasöründe durur. Kural şudur: bu
-klasördeki dosyalar Foundation dışında bir şey içe aktarmaz. SwiftUI, AppKit,
-Combine ve GRDB yasaktır; CI bunu denetler.
+klasördeki dosyalar Foundation dışında bir şey içe aktarmaz. CI bunu izin
+listesiyle denetler: `betikler/yalniz-foundation.sh`, modülü Foundation olmayan
+her import satırında (`@preconcurrency import X`, `import struct X.Y` dahil)
+hata verir. Yerelde de aynı komut çalıştırılabilir.
 
 Aynı klasör iki yerde derlenir:
 
@@ -64,7 +66,8 @@ Adımları şunlardır:
 
 1. Ortam dökümü.
 2. `swift test`.
-3. `Applite/Bakkal` klasörünün yalnız Foundation kullandığının denetimi.
+3. `Applite/Bakkal` klasörünün yalnız Foundation kullandığının denetimi
+   (`betikler/yalniz-foundation.sh`).
 4. `xcodebuild` ile Release derlemesi (`generic/platform=macOS`, universal). İmza ad-hoc'tur
    (`CODE_SIGN_IDENTITY=-`, `DEVELOPMENT_TEAM=` boş) ve türetilmiş veri
    `yapi/` altına yazılır.

@@ -1,0 +1,15 @@
+Bu klasördeki örnekler elle yazıldı. Alan adları ve yapı Homebrew kaynağından
+alındı (Homebrew/brew main, 9aca2ad, 2026-12-14):
+
+tap-info-*.json
+  `brew tap-info --json keceli/magaza`
+  Library/Homebrew/cmd/tap-info.rb  print_tap_json: JSON.pretty_generate(dizi)
+  Library/Homebrew/tap.rb           Tap#to_hash
+    her zaman: name, user, repo, repository, path, installed, official,
+               trusted, formula_names, cask_tokens
+    yalnız kuruluysa: formula_files, cask_files, command_files, remote,
+               custom_remote, private, HEAD, last_commit, branch
+  cask_tokens tam addır (Tap#formula_file_to_name: "<tap>/<token>").
+  Kurulu olmayan tap da bir girdi verir ("installed": false, "remote" yok).
+
+Adreslerde tailnet adresi kullanılmaz; 10.0.0.5 örnek bir özel adrestir.

@@ -15,7 +15,9 @@ let package = Package(
         .testTarget(
             name: "BakkalCekirdekTests",
             dependencies: ["BakkalCekirdek"],
-            path: "Tests/BakkalCekirdekTests"
+            path: "Tests/BakkalCekirdekTests",
+            // brew çıktısı örnekleri (biçimler Homebrew kaynağından; bkz. Veri/KAYNAK.txt).
+            resources: [.copy("Veri")]
         ),
     ]
 )

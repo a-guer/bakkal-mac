@@ -1,0 +1,14 @@
+[
+  {
+    "name": "keceli/magaza",
+    "user": "keceli",
+    "repo": "magaza",
+    "repository": "magaza",
+    "path": "/opt/homebrew/Library/Taps/keceli/homebrew-magaza",
+    "installed": false,
+    "official": false,
+    "trusted": false,
+    "formula_names": [],
+    "cask_tokens": []
+  }
+]

@@ -1,0 +1,31 @@
+[
+  {
+    "name": "keceli/magaza",
+    "user": "keceli",
+    "repo": "magaza",
+    "repository": "magaza",
+    "path": "/opt/homebrew/Library/Taps/keceli/homebrew-magaza",
+    "installed": true,
+    "official": false,
+    "trusted": true,
+    "formula_names": [],
+    "cask_tokens": [
+      "keceli/magaza/bakkal",
+      "keceli/magaza/collabora-office",
+      "keceli/magaza/plaatje"
+    ],
+    "formula_files": [],
+    "cask_files": [
+      "/opt/homebrew/Library/Taps/keceli/homebrew-magaza/Casks/bakkal.rb",
+      "/opt/homebrew/Library/Taps/keceli/homebrew-magaza/Casks/collabora-office.rb",
+      "/opt/homebrew/Library/Taps/keceli/homebrew-magaza/Casks/plaatje.rb"
+    ],
+    "command_files": [],
+    "remote": "http://10.0.0.5:8800/homebrew-magaza.git",
+    "custom_remote": true,
+    "private": true,
+    "HEAD": "3f9c2e1d8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e",
+    "last_commit": "2 days ago",
+    "branch": "master"
+  }
+]

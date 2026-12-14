@@ -13,3 +13,13 @@ tap-info-*.json
   Kurulu olmayan tap da bir girdi verir ("installed": false, "remote" yok).
 
 Adreslerde tailnet adresi kullanılmaz; 10.0.0.5 örnek bir özel adrestir.
+
+outdated-v2.json
+  `brew outdated --cask --json=v2 <adlar>`
+  Library/Homebrew/cmd/outdated.rb  json_info → {formulae: [...], casks: [...]}
+  Library/Homebrew/cask/cask.rb     Cask#outdated_info(json: true):
+    name (ÇIPLAK token, tam ad değil), installed_versions [tek öge],
+    current_version, pinned, pinned_version
+  test/cmd/outdated_spec.rb beklenen çıktısıyla aynı biçim.
+  `ornek` hem homebrew/cask'ta hem keceli/magaza'da olabilecek bir addır;
+  Caskroom token'la anahtarlandığından aynı anda yalnız biri kurulu olabilir.

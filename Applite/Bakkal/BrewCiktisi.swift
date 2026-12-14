@@ -9,3 +9,47 @@ func keceliKurulular(listeCiktisi: String) -> [String] {
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter(keceliMi)
 }
+
+/// Güncellemesi olan bir Keceli cask'ı.
+struct EskiCask: Equatable {
+    /// `keceli/magaza/<token>`.
+    let tamAd: String
+    /// Kurulu sürüm.
+    let kurulu: String
+    /// Mağazadaki sürüm.
+    let guncel: String
+}
+
+/// `brew outdated --cask --json=v2` çıktısından yalnız kurulu Keceli cask'ları.
+///
+/// brew bu çıktıda cask'ı tam adla değil çıplak token ile verir
+/// (Homebrew `Cask#outdated_info`). Bir token yalnız `keceli/magaza/<token>`
+/// `kurulu`'da varsa o tam ada eşlenir. Caskroom token'la anahtarlandığı için
+/// aynı token'lı iki cask aynı anda kurulu olamaz; eşleme bu yüzden tektir.
+/// Tam adlı girdi de (brew ileride değişirse) aynı koşulla kabul edilir.
+/// `kurulu` `keceliKurulular` çıktısıdır; Keceli dışı adları yok sayılır.
+/// Bozuk JSON boş liste verir.
+func eskiCasklar(json: Data, kurulu: [String]) -> [EskiCask] {
+    let keceliKurulu = Set(kurulu.filter(keceliMi))
+    guard !keceliKurulu.isEmpty,
+          let cikti = try? JSONDecoder().decode(OutdatedCiktisi.self, from: json)
+    else { return [] }
+    return (cikti.casks ?? []).compactMap { girdi in
+        let tamAd = girdi.name.contains("/") ? girdi.name : KeceliMagaza.onek + girdi.name
+        guard keceliMi(tamAd), keceliKurulu.contains(tamAd),
+              let kuruluSurum = girdi.installed_versions.first
+        else { return nil }
+        return EskiCask(tamAd: tamAd, kurulu: kuruluSurum, guncel: girdi.current_version)
+    }
+}
+
+/// `brew outdated --json=v2`'nin kullanılan alanları.
+private struct OutdatedCiktisi: Decodable {
+    let casks: [Girdi]?
+
+    struct Girdi: Decodable {
+        let name: String
+        let installed_versions: [String]
+        let current_version: String
+    }
+}

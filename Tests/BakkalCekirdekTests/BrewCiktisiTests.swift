@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BakkalCekirdek
 
@@ -17,5 +18,69 @@ struct BrewCiktisiTests {
         #expect(keceliKurulular(listeCiktisi: cikti)
                 == ["keceli/magaza/plaatje", "keceli/magaza/collabora-office", "keceli/magaza/bakkal"])
         #expect(keceliKurulular(listeCiktisi: "") == [])
+    }
+}
+
+@Suite("Eski cask'lar")
+struct EskiCasklarTests {
+    @Test("çıplak token yalnız kurulu Keceli tam adına eşlenir")
+    func keceliEslenir() throws {
+        let json = try ornekVeri("outdated-v2")
+        let kurulu = ["keceli/magaza/plaatje", "keceli/magaza/collabora-office"]
+        // firefox (homebrew/cask) ve ornek kurulu Keceli listesinde yok → atılır.
+        #expect(eskiCasklar(json: json, kurulu: kurulu) == [
+            EskiCask(tamAd: "keceli/magaza/plaatje", kurulu: "0.2.0", guncel: "0.3.0"),
+        ])
+    }
+
+    @Test("homebrew/cask ile aynı adlı cask: yalnız Keceli kuruluysa Keceli tam adı")
+    func ayniAd() throws {
+        let json = try ornekVeri("outdated-v2")
+        let kurulu = ["keceli/magaza/plaatje", "keceli/magaza/ornek"]
+        #expect(eskiCasklar(json: json, kurulu: kurulu) == [
+            EskiCask(tamAd: "keceli/magaza/plaatje", kurulu: "0.2.0", guncel: "0.3.0"),
+            EskiCask(tamAd: "keceli/magaza/ornek", kurulu: "1.0", guncel: "1.1"),
+        ])
+    }
+
+    @Test("kurulu listede olmayan girdi atılır")
+    func kuruluDegil() throws {
+        let json = try ornekVeri("outdated-v2")
+        #expect(eskiCasklar(json: json, kurulu: ["keceli/magaza/collabora-office"]) == [])
+    }
+
+    @Test("boş kurulu listesi → []")
+    func bosKurulu() throws {
+        #expect(eskiCasklar(json: try ornekVeri("outdated-v2"), kurulu: []) == [])
+    }
+
+    @Test("kurulu listesindeki Keceli dışı adlar eşlemeye katılmaz")
+    func keceliDisiKurulu() throws {
+        let json = try ornekVeri("outdated-v2")
+        #expect(eskiCasklar(json: json, kurulu: ["firefox", "homebrew/cask/firefox", "baska/dukkan/ornek"]) == [])
+    }
+
+    @Test("tam adlı girdi (brew ileride değişirse) yalnız kuruluysa döner")
+    func tamAdliGirdi() {
+        let json = Data("""
+        {"formulae": [], "casks": [
+          {"name": "keceli/magaza/plaatje", "installed_versions": ["0.2.0"], "current_version": "0.3.0", "pinned": false, "pinned_version": null},
+          {"name": "homebrew/cask/firefox", "installed_versions": ["133.0"], "current_version": "134.0", "pinned": false, "pinned_version": null},
+          {"name": "keceli/magaza/../x", "installed_versions": ["1"], "current_version": "2", "pinned": false, "pinned_version": null}
+        ]}
+        """.utf8)
+        #expect(eskiCasklar(json: json, kurulu: ["keceli/magaza/plaatje", "keceli/magaza/../x"]) == [
+            EskiCask(tamAd: "keceli/magaza/plaatje", kurulu: "0.2.0", guncel: "0.3.0"),
+        ])
+    }
+
+    @Test("bozuk JSON → []", arguments: [
+        "",
+        "Error: Unknown command",
+        "[]",
+        "{\"casks\": [{\"name\": 1}]}",
+    ])
+    func bozuk(metin: String) {
+        #expect(eskiCasklar(json: Data(metin.utf8), kurulu: ["keceli/magaza/plaatje"]) == [])
     }
 }

@@ -45,14 +45,42 @@ dogrula() { # <açıklama> <komut...>
 # --- Uygulama --------------------------------------------------------------------------------
 
 # ac <ad> [DEĞİŞKEN=değer ...]: uygulamayı tanı açık başlatır; çıktı $GUNLUK/<ad>.log.
+# ACILIS=dogrudan: ikili doğrudan çalıştırılır; ACILIS=open: LaunchServices (open -n -F --env).
+ACILIS=dogrudan
 ac() {
-    local ad=$1
+    local ad=$1 kv
     shift
     LOG="$GUNLUK/$ad.log"
     : >"$LOG"
-    env BAKKAL_TANI=1 "$@" "$EXE" >"$LOG" 2>"$GUNLUK/$ad.stderr" &
-    PID=$!
-    bilgi "açıldı: $ad (pid $PID) $*"
+    if [[ $ACILIS == open ]]; then
+        local ortam=()
+        for kv in BAKKAL_TANI=1 "$@"; do ortam+=(--env "$kv"); done
+        open -n -F --stdout "$LOG" --stderr "$GUNLUK/$ad.stderr" "${ortam[@]}" "$APP"
+        PID=""
+        for _ in $(seq 1 40); do
+            PID=$(pgrep -n -f "^$EXE" || true)
+            [[ -n $PID ]] && break
+            sleep 0.25
+        done
+    else
+        env BAKKAL_TANI=1 "$@" "$EXE" >"$LOG" 2>"$GUNLUK/$ad.stderr" &
+        PID=$!
+    fi
+    bilgi "açıldı: $ad (pid ${PID:-?}, $ACILIS) $*"
+}
+
+# teshis <ad>: asılı kalan sürecin dökümü (sample, os_log, LaunchServices kaydı).
+teshis() {
+    local ad=$1
+    [[ -n $PID ]] || return 0
+    bilgi "teşhis: $ad (pid $PID)"
+    ps -o pid,stat,etime,command -p "$PID" | sed 's/^/      /'
+    lsappinfo info "$(lsappinfo find pid="$PID" 2>/dev/null)" 2>&1 | head -20 | sed 's/^/      /'
+    sample "$PID" 3 -file "$GUNLUK/$ad-sample.txt" >/dev/null 2>&1 &&
+        { echo "      --- sample (ana iş parçacığı, ilk 70 satır)"; grep -A70 '^Call graph' "$GUNLUK/$ad-sample.txt" | head -70 | sed 's/^/      /'; }
+    log show --last 3m --style compact --predicate "processID == $PID" >"$GUNLUK/$ad-oslog.txt" 2>&1
+    echo "      --- os_log (son 40 satır)"
+    tail -40 "$GUNLUK/$ad-oslog.txt" | sed 's/^/      /'
 }
 
 # bekle_satir <saniye> <ERE>: tanıda desen görünene kadar bekler.
@@ -68,6 +96,7 @@ bekle_satir() {
 
 kapat() {
     [[ -n $PID ]] || return 0
+    if [[ ! -s $LOG ]] || ! grep -q . "$LOG"; then teshis "$(basename "$LOG" .log)"; fi
     kill "$PID" 2>/dev/null
     for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
     kill -9 "$PID" 2>/dev/null
@@ -143,11 +172,48 @@ baska_dokunulmamis() { [[ $(baska_izi) == "$BASKA_IZI" ]]; }
 surum() { brew list --cask --versions "$TAM" 2>/dev/null | awk '{ print $2 }'; }
 katalog() { grep '^katalog: ' "$LOG" | sort -u; }
 
+# --- 0. Açılış yoklaması --------------------------------------------------------------------
+# Uygulama koşucuda gerçekten pencere açıyor mu, hangi yolla? Açmıyorsa teşhis dökülür ve
+# senaryolar boşuna beklenmez.
+
+baslik "0. Açılış yoklaması"
+bilgi "launchctl managername: $(launchctl managername 2>&1)"
+pencere_bekle() { # <saniye>
+    local i
+    for ((i = 0; i < $1 * 2; i++)); do
+        [[ -n $PENCERE ]] && "$PENCERE" "$PID" >/dev/null 2>&1 && return 0
+        kill -0 "$PID" 2>/dev/null || return 1
+        sleep 0.5
+    done
+    return 1
+}
+acildi=""
+for kip in dogrudan open; do
+    ACILIS=$kip
+    ac "s0-yoklama-$kip"
+    if pencere_bekle 45; then
+        iyi "pencere açıldı ($kip)"
+        acildi=$kip
+        kapat
+        break
+    fi
+    kotu "pencere açılmadı ($kip)"
+    ekran "yoklama-$kip"
+    kapat
+done
+if [[ -z $acildi ]]; then
+    echo "::error::duman: uygulama hiçbir yolla pencere açmadı; senaryolar atlandı"
+    log show --style compact --last 10m --predicate "subsystem == \"$BUNDLE_ID\"" >"$GUNLUK/uygulama-os-log.txt" 2>&1 || true
+    exit 1
+fi
+ACILIS=$acildi
+hata=0   # yoklamada ilk yolun başarısızlığı senaryoları kırmızı yapmaz
+
 # --- 1. Tap yok ------------------------------------------------------------------------------
 
 baslik "1. Tap tanımlı değil"
 ac s1-tanimli-degil
-if bekle_satir 90 '^yukleme-bitti'; then iyi "yükleme bitti"; else kotu "yükleme bitmedi (90 sn)"; fi
+if bekle_satir 60 '^yukleme-bitti'; then iyi "yükleme bitti"; else kotu "yükleme bitmedi (90 sn)"; fi
 ekran tanimli-degil
 kapat
 tani_goster
@@ -159,7 +225,7 @@ dogrula "tazeleme denenmedi" bash -c "! grep -q '^tazele:' '$LOG'"
 
 baslik "2. Homebrew yok (BAKKAL_BREW_ADAYLARI=/yok)"
 ac s2-brew-yok BAKKAL_BREW_ADAYLARI=/yok
-if bekle_satir 90 '^brew: yok'; then iyi "brew: yok"; else kotu "brew: yok satırı gelmedi"; fi
+if bekle_satir 60 '^brew: yok'; then iyi "brew: yok"; else kotu "brew: yok satırı gelmedi"; fi
 ekran brew-yok
 kapat
 tani_goster

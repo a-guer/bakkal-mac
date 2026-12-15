@@ -19,18 +19,17 @@ enum AskpassIcon {
     /// (Application Support → `Applite/prompt-icon.png`).
     static let iconURL = AppPaths.applicationSupport.appending(path: "prompt-icon.png")
 
-    /// Refreshes the on-disk icon PNG. Reads the app icon on the main actor (an AppKit
-    /// requirement), then encodes and writes it off the main thread so launch isn't
-    /// blocked. Best-effort: on failure the dialog falls back to the system caution
-    /// icon. Call once at launch.
+    /// Refreshes the on-disk icon PNG. The icon is read, encoded and written entirely off the
+    /// main actor (`UygulamaSimgesi`), so neither launch nor a wedged icon service can block the
+    /// UI. Best-effort: on failure the dialog falls back to the system caution icon. Call once at
+    /// launch.
     @MainActor
     static func write() {
-        guard let tiff = (NSApplication.shared.applicationIconImage ?? NSImage()).tiffRepresentation else {
-            Self.logger.error("Failed to read app icon for askpass dialog")
-            return
-        }
-
         Task.detached(priority: .utility) {
+            guard let tiff = await UygulamaSimgesi.tiff() else {
+                Self.logger.error("Failed to read app icon for askpass dialog")
+                return
+            }
             encodeAndWrite(tiff: tiff)
         }
     }

@@ -30,9 +30,14 @@ casks = if tap.installed?
     # `FromPathLoader` doesn't construct the cask through a Tap, so `to_h`
     # may emit `tap: nil` / omit `full_token`. Inject them from the outer
     # scope so the CaskDTO can decode the entry.
-    hash = cask.to_h
-    hash[:tap] = tap.name
-    hash[:full_token] = "#{tap.name}/#{cask.token}"
+    #
+    # `to_h` has *string* keys. Adding symbol keys (`hash[:tap]`, as upstream
+    # did) makes the hash hold both "tap" and :tap, and the JSON shipped with
+    # Homebrew 7's portable Ruby 4 raises "detected duplicate key" on that —
+    # the script then exits 1 and the catalog is empty (CI, Homebrew 7.0.20).
+    hash = cask.to_h.transform_keys(&:to_s)
+    hash["tap"] = tap.name
+    hash["full_token"] = "#{tap.name}/#{cask.token}"
     hash
   rescue
     nil

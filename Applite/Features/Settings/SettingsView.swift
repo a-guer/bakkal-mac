@@ -63,7 +63,6 @@ struct HakkindaView: View {
 
             Text("Keceli Mağaza'daki uygulamaları yükler, günceller ve kaldırır.")
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
 
             Divider()
@@ -74,7 +73,6 @@ struct HakkindaView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

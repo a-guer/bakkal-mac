@@ -28,7 +28,6 @@ struct YenidenBaslatView: View {
             Text(mesaj)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 12)
 

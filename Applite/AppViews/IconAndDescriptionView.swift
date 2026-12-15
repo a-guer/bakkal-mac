@@ -34,7 +34,6 @@ struct IconAndDescriptionView: View {
                 Text(cask.descriptionText)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
                     .help(cask.descriptionText)
             }
 

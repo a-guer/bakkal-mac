@@ -325,7 +325,7 @@ baslik "1. Tap tanımlı değil"
 ac s1-tanimli-degil
 bekle_dogrula 60 '^yukleme-bitti' "yükleme bitti"
 bekle_satir 5 '^durum: magaza-tanimsiz'
-EKRAN_GEC=6 ekran tanimli-degil
+ekran tanimli-degil
 kapat
 tani_goster
 dogrula "tap: kurulu=false" grep -q '^tap: kurulu=false izinli=false' "$LOG"
@@ -394,7 +394,7 @@ katalog_betigi stderr-acik bakkal_ortami "$BREW" ruby "$FIKSTUR/betik-stderr-aci
 ac s3a-magaza-guvensiz BAKKAL_SAYFA=magaza
 bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
 bekle_satir 10 '^guven-dugmesi: gorunur'
-EKRAN_GEC=6 ekran magaza-guvensiz
+ekran magaza-guvensiz
 kapat
 tani_goster
 dogrula "güvenmeden önce: tap izinli, guvenilir=false" grep -q '^tap: kurulu=true izinli=true guvenilir=false' "$LOG"

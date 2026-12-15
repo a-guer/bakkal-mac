@@ -5,34 +5,51 @@ import Foundation
 /// Uygulamanın duman testinde nasıl açılacağı.
 ///
 /// - `BAKKAL_SAYFA`: açılışta seçilen sayfa (`sayfalar`'dan biri, yoksa yok sayılır).
-/// - `BAKKAL_EYLEM`: `kur:<token>`, `guncelle:<token>` ya da `kaldir:<token>`; ilk yüklemeden
-///   sonra bir kez, `BrewService` üzerinden yapılır. `keceli/magaza/<token>` `keceliMi`'den
-///   geçmezse yok sayılır.
 /// - `BAKKAL_TANI=1`: stdout'a tanı satırları (`katalog:`, `kurulu:`, `eski:`, `eylem-bitti:` …).
+///
+/// Davranışı değiştiren iki kanca yalnız root sahipli işaret dosyası (`isaretYolu`) varken
+/// dinlenir (`kancaIzni`); yoksa yok sayılır. CI işareti `sudo` ile kurar:
+/// - `BAKKAL_EYLEM`: `kur|guncelle|kaldir|bilgi:<token>` ya da `guven`; ilk yüklemeden sonra bir
+///   kez, düğmelerle aynı yoldan yapılır. `keceli/magaza/<token>` `keceliMi`'den geçmezse yok sayılır.
 /// - `BAKKAL_BREW_ADAYLARI`: iki nokta ile ayrık brew yolları; verilirse yalnız bunlar denenir.
 struct DenemeAyari: Equatable {
     let sayfa: String?
     let eylem: String?
     let tani: Bool
     let brewAdaylari: [String]?
+    /// İşaret dosyası vardı: `BAKKAL_EYLEM` ve `BAKKAL_BREW_ADAYLARI` dinlendi.
+    let kancalarAcik: Bool
 
     static let sayfalar = ["magaza", "yuklu", "guncellemeler", "gorevler", "ayarlar", "hakkinda"]
-    static let eylemTurleri = ["kur", "guncelle", "kaldir"]
+    static let eylemTurleri = ["kur", "guncelle", "kaldir", "bilgi"]
+    /// Adsız eylem: mağazaya güven (`BrewKomutu.guven()`), "Mağazaya güven" düğmesinin yolu.
+    static let guvenEylemiAdi = "guven"
 
-    static func ortamdan(_ env: [String: String]) -> DenemeAyari {
+    /// Kancaların izni: root sahipli, başkasınca yazılamayan düzenli dosya. Kullanıcı dizini ve
+    /// Homebrew öneki dışındadır (`/usr/local` Intel'de kullanıcıya yazılabilir).
+    static let isaretYolu = "/Library/Application Support/Bakkal/duman-testi-izni"
+
+    static func ortamdan(_ env: [String: String], kancaIzni: Bool) -> DenemeAyari {
         let sayfa = env["BAKKAL_SAYFA"].flatMap { sayfalar.contains($0) ? $0 : nil }
-        let eylem = env["BAKKAL_EYLEM"].flatMap { hedef($0) != nil ? $0 : nil }
-        let adaylar = env["BAKKAL_BREW_ADAYLARI"].map {
-            $0.split(separator: ":", omittingEmptySubsequences: true).map(String.init)
-        }
+        let eylem = kancaIzni
+            ? env["BAKKAL_EYLEM"].flatMap { $0 == guvenEylemiAdi || hedef($0) != nil ? $0 : nil }
+            : nil
+        let adaylar = kancaIzni
+            ? env["BAKKAL_BREW_ADAYLARI"].map {
+                $0.split(separator: ":", omittingEmptySubsequences: true).map(String.init)
+            }
+            : nil
         return DenemeAyari(sayfa: sayfa, eylem: eylem, tani: env["BAKKAL_TANI"] == "1",
-                           brewAdaylari: adaylar)
+                           brewAdaylari: adaylar, kancalarAcik: kancaIzni)
     }
 
     /// Herhangi bir deneme ayarı verildi mi.
     var etkin: Bool {
         sayfa != nil || eylem != nil || tani || brewAdaylari != nil
     }
+
+    /// `BAKKAL_EYLEM=guven`.
+    var guvenEylemi: Bool { eylem == Self.guvenEylemiAdi }
 
     /// Eylemin türü ve Keceli tam adı: `kur:ornek` → (`kur`, `keceli/magaza/ornek`).
     var eylemHedefi: (tur: String, tamAd: String)? {
@@ -46,4 +63,20 @@ struct DenemeAyari: Equatable {
         guard keceliMi(tamAd) else { return nil }
         return (String(parcalar[0]), tamAd)
     }
+
+    /// İşaret dosyası ve bulunduğu dizin kancalara izin veriyor mu: ikisi de root'un, grup ve
+    /// başkaları yazamaz; dosya düzenli dosya (bağ değil), dizin dizin. Biri yoksa hayır.
+    static func isaretGuvenilir(dosya: DosyaOzelligi?, dizin: DosyaOzelligi?) -> Bool {
+        guard let dosya, let dizin else { return false }
+        func korunakli(_ o: DosyaOzelligi) -> Bool { o.sahip == 0 && o.izinler & 0o022 == 0 }
+        return dosya.tur == .dosya && korunakli(dosya) && dizin.tur == .dizin && korunakli(dizin)
+    }
+}
+
+/// Bir dosyanın sahibi, izin bitleri ve türü (`lstat`; bağ izlenmez).
+struct DosyaOzelligi: Equatable, Sendable {
+    enum Tur: Equatable, Sendable { case dosya, dizin, diger }
+    let sahip: UInt
+    let izinler: Int
+    let tur: Tur
 }

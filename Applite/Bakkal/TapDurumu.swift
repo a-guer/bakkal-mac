@@ -26,8 +26,23 @@ struct TapDurumu: Equatable {
     /// Çözülemeyen, boş ya da `keceli/magaza` girdisi olmayan çıktı
     /// `kurulu == false` verir.
     static func coz(_ json: Data) -> TapDurumu {
-        guard let girdiler = try? JSONDecoder().decode([Girdi].self, from: json),
-              let girdi = girdiler.first(where: { $0.name == KeceliMagaza.tap }),
+        cozumle(json) ?? .kuruluDegil
+    }
+
+    /// `brew tap-info --json keceli/magaza` çıktısının okunuşu. Komut başarısızsa (`nil`), çıktıda
+    /// JSON yoksa ya da JSON çözülemiyorsa `okunamadi`: geçici bir hata (Homebrew kilidi, zaman
+    /// aşımı) "tanımlı değil" diye gösterilmez. Kurulu olmayan tap da bir okumadır.
+    /// Komut izni (`komutIzinli`) yine kapalı başarısızdır: okunamayan durum hiç izin vermez.
+    static func oku(brewCiktisi: String?) -> TapOkuma {
+        guard let brewCiktisi, let json = jsonKesiti(brewCiktisi), let durum = cozumle(json)
+        else { return .okunamadi }
+        return .okundu(durum)
+    }
+
+    /// JSON dizisi çözülemezse `nil`; çözülürse durum.
+    private static func cozumle(_ json: Data) -> TapDurumu? {
+        guard let girdiler = try? JSONDecoder().decode([Girdi].self, from: json) else { return nil }
+        guard let girdi = girdiler.first(where: { $0.name == KeceliMagaza.tap }),
               girdi.installed == true
         else { return .kuruluDegil }
         return TapDurumu(kurulu: true, remote: girdi.remote, guvenilir: girdi.trusted)
@@ -40,6 +55,12 @@ struct TapDurumu: Equatable {
         let remote: String?
         let trusted: Bool?
     }
+}
+
+/// `brew tap-info` okuması: durum ya da geçici hata.
+enum TapOkuma: Equatable {
+    case okundu(TapDurumu)
+    case okunamadi
 }
 
 /// Bakkal'ın brew'a bir cask adı verip veremeyeceği.

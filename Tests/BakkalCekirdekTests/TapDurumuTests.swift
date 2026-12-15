@@ -66,4 +66,28 @@ struct TapDurumuTests {
         #expect(!durum.kurulu)
         #expect(durum.remote == nil)
     }
+
+    // MARK: - Okunamayan tap-info "tanımlı değil" değildir (Task 3 incelemesi)
+
+    @Test("komut çıktısı yok ya da JSON yok/bozuk → okunamadı", arguments: [
+        nil, "", "Error: Another active Homebrew process is already in progress.", "[{bozuk", "{\"a\": 1}",
+    ] as [String?])
+    func okunamadi(cikti: String?) {
+        #expect(TapDurumu.oku(brewCiktisi: cikti) == .okunamadi)
+    }
+
+    @Test("geçerli JSON → okundu (kurulu değil de bir okumadır)")
+    func okundu() {
+        #expect(TapDurumu.oku(brewCiktisi: "[]") == .okundu(.kuruluDegil))
+        #expect(TapDurumu.oku(brewCiktisi: """
+            Warning: bir uyarı
+            [{"name": "keceli/magaza", "installed": false}]
+            """) == .okundu(.kuruluDegil))
+        let kurulu = TapDurumu.oku(brewCiktisi: """
+            [{"name": "keceli/magaza", "installed": true, "trusted": false,
+              "remote": "http://10.0.0.5:8800/homebrew-magaza.git"}]
+            """)
+        #expect(kurulu == .okundu(TapDurumu(kurulu: true, remote: "http://10.0.0.5:8800/homebrew-magaza.git",
+                                            guvenilir: false)))
+    }
 }

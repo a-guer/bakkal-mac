@@ -59,6 +59,26 @@ jobs:
           [ "$hata" -eq 0 ] && echo "tamam: kilit temiz"
           exit $hata
 
+      # Arayüzde "Applite" adı kalmaz: Swift kaynaklarında tırnak içinde geçen dize yok (tür ve
+      # klasör adları serbest). Tek istisna Hakkında'daki yukarı akış lisans notu.
+      - name: Applite dizesi yok
+        if: ${{ !cancelled() }}
+        run: |
+          bulgu=$(grep -rnE '"[^"]*Applite[^"]*"' Applite --include=*.swift |
+            grep -vF 'lisansNotu = "Applite (Milán Várady, MIT) üzerine kurulmuştur."' || true)
+          if [ -n "$bulgu" ]; then
+            echo "$bulgu"
+            echo "::error::Swift kaynaklarında \"Applite\" geçen dize: $(echo "$bulgu" | wc -l | tr -d ' ')"
+            exit 1
+          fi
+          grep -n 'Applite' Applite/Resources/askpass.js && { echo "::error::askpass.js'te Applite"; exit 1; }
+          echo "tamam: Applite dizesi yok"
+
+      # Yalnız Türkçe: katalog (sourceLanguage tr, tek dil tr, her girdi çevrili, Applite yok).
+      - name: Çeviri kataloğu
+        if: ${{ !cancelled() }}
+        run: python3 -I betikler/ceviri-denetle.py Localizable.xcstrings
+
       - name: Uygulamayı derle (ad-hoc imza)
         if: ${{ !cancelled() }}
         run: |
@@ -91,6 +111,64 @@ jobs:
             esac
           done
           ditto -c -k --keepParent "$app" yapi/uygulama.zip
+
+      # Kimlik: Bakkal.app, bundle id, sürüm, yalnız tr.lproj, get-task-allow yok; simge çıkarılır
+      # (yapi/simge, bakkal-kimlik artifact'ı).
+      - name: Kimlik ve simge
+        if: ${{ !cancelled() }}
+        run: |
+          app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+          plist="$app/Contents/Info.plist"
+          oku() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null; }
+          echo "--- Info.plist"
+          for k in CFBundleIdentifier CFBundleName CFBundleDisplayName CFBundleExecutable \
+                   CFBundleShortVersionString CFBundleVersion CFBundleDevelopmentRegion \
+                   CFBundleIconFile CFBundleIconName NSHumanReadableCopyright LSMinimumSystemVersion; do
+            echo "  $k = $(oku "$k")"
+          done
+          hata=0
+          esit() { # <ad> <değer> <beklenen>
+            if [ "$2" = "$3" ]; then echo "✓ $1 = $3"; else echo "::error::$1 = '$2', beklenen '$3'"; hata=1; fi
+          }
+          esit ".app adı" "$(basename "$app")" "Bakkal.app"
+          esit CFBundleIdentifier "$(oku CFBundleIdentifier)" com.kecelikelam.bakkal
+          esit CFBundleShortVersionString "$(oku CFBundleShortVersionString)" 1.4.2.1
+          esit CFBundleVersion "$(oku CFBundleVersion)" 1
+          esit CFBundleExecutable "$(oku CFBundleExecutable)" Bakkal
+          esit CFBundleDisplayName "$(oku CFBundleDisplayName)" Bakkal
+          esit CFBundleDevelopmentRegion "$(oku CFBundleDevelopmentRegion)" tr
+          esit NSHumanReadableCopyright "$(oku NSHumanReadableCopyright)" "© 2026 Keceli; Applite © Milán Várady"
+          lproj=$(cd "$app/Contents/Resources" && ls -d -- *.lproj 2>/dev/null | sort | paste -sd' ' -)
+          echo ".lproj: ${lproj:-(yok)}"
+          for l in $lproj; do
+            case $l in
+              tr.lproj|Base.lproj) ;;
+              *) echo "::error::tr dışında yerelleştirme: $l"; hata=1 ;;
+            esac
+          done
+          case " $lproj " in *" tr.lproj "*) echo "✓ tr.lproj var" ;; *) echo "::error::tr.lproj yok"; hata=1 ;; esac
+          if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q 'get-task-allow'; then
+            echo "::error::imzada get-task-allow var"; hata=1
+          else
+            echo "✓ imzada get-task-allow yok"
+          fi
+          mkdir -p yapi/simge
+          simge=$(oku CFBundleIconFile); simge=${simge%.icns}.icns
+          if [ -f "$app/Contents/Resources/$simge" ]; then
+            iconutil -c iconset "$app/Contents/Resources/$simge" -o yapi/simge/AppIcon.iconset
+            ls yapi/simge/AppIcon.iconset
+            cp yapi/simge/AppIcon.iconset/icon_512x512@2x.png yapi/simge/simge-icns-1024.png || true
+            cp yapi/simge/AppIcon.iconset/icon_16x16.png yapi/simge/simge-icns-16.png || true
+            cp yapi/simge/AppIcon.iconset/icon_32x32.png yapi/simge/simge-icns-32.png || true
+            cp yapi/simge/AppIcon.iconset/icon_128x128.png yapi/simge/simge-icns-128.png || true
+          else
+            echo "::error::simge dosyası yok: $simge"; hata=1
+          fi
+          xcrun assetutil --info "$app/Contents/Resources/Assets.car" >yapi/simge/assets-car.json 2>&1 || true
+          # macOS'un çizdiği simge (Quick Look); simge servisi takılırsa 40 sn'de vazgeçilir.
+          perl -e 'alarm 40; exec @ARGV' qlmanage -t -s 1024 -o yapi/simge "$app" >/dev/null 2>&1 &&
+            echo "Quick Look küçük resmi: $(ls yapi/simge/*.png | tr '\n' ' ')" || echo "Quick Look küçük resmi alınamadı"
+          exit $hata
 
       - name: Sparkle'sız ve yasak dizesiz .app
         if: ${{ !cancelled() }}
@@ -132,6 +210,32 @@ jobs:
           app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
           test/duman/kosu.sh "$app" yapi
+
+      # Xcode'un koddan çıkardığı dizeler: tr xliff'inde hedefsiz trans-unit yok, her dize
+      # katalogda çevrili (duman testinden sonra: dışa aktarma aynı türetilmiş veriyi derler).
+      - name: Çeviri (xliff)
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf yapi/ceviri
+          xcodebuild -exportLocalizations -project Applite.xcodeproj \
+            -localizationPath yapi/ceviri -exportLanguage tr \
+            -derivedDataPath yapi -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= >yapi/ceviri-disa-aktarim.txt 2>&1 ||
+            { tail -60 yapi/ceviri-disa-aktarim.txt; echo "::error::dışa aktarma başarısız"; exit 1; }
+          tail -5 yapi/ceviri-disa-aktarim.txt
+          mv yapi/ceviri-disa-aktarim.txt yapi/ceviri/
+          git status --short -- Localizable.xcstrings
+          ls -R yapi/ceviri | head -40
+          python3 -I betikler/ceviri-denetle.py Localizable.xcstrings --xcloc yapi/ceviri/tr.xcloc
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: bakkal-kimlik
+          path: |
+            yapi/simge
+            yapi/ceviri
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

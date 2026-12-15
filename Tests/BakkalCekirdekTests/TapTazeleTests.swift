@@ -118,6 +118,14 @@ struct TapTazeleTests {
         #expect(TazelemeHatasi.gitYok.aciklama.contains("git"))
     }
 
+    /// Arayüzde tek fiil: "Yenile" (araç çubuğu, menü, notlar).
+    @Test("notlarda fiil yenile, tazele değil")
+    func tekFiil() {
+        let hepsi: [TazelemeHatasi] = [.ulasilamadi, .yerelDegisiklik, .gitYok, .izinsiz, .diger]
+        #expect(hepsi.allSatisfy { !$0.aciklama.lowercased().contains("tazele") })
+        #expect(TazelemeHatasi.diger.aciklama == "Mağaza yenilenemedi; liste bu Mac'teki kopyadan gösteriliyor.")
+    }
+
     @Test("brew --repository çıktısından tap dizini", arguments: [
         ("/opt/homebrew/Library/Taps/keceli/homebrew-magaza\n",
          "/opt/homebrew/Library/Taps/keceli/homebrew-magaza"),

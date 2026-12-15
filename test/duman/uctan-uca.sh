@@ -30,6 +30,8 @@ TAP=keceli/magaza
 TAM=keceli/magaza/bakkal
 KURULU=/Applications/Bakkal.app
 KURULU_EXE=$KURULU/Contents/MacOS/Bakkal
+KARADELIK=192.0.2.1   # TEST-NET-1: bağlantı yanıtsız kalır (tailnet kapalıyken mağaza adresi gibi)
+IKINCI=baska/ikinci   # aynı token'lı `ornek`'i gerçekten kurulabilen ikinci bir tap
 hata=0
 PID=""
 LOG=""
@@ -108,6 +110,8 @@ temizle() {
     kapat
     for p in $(bakkal_surecleri); do oldur "$p"; done
     brew uninstall --cask "$TAM" >/dev/null 2>&1 || true
+    brew uninstall --cask "$IKINCI/ornek" >/dev/null 2>&1 || true
+    brew untap "$IKINCI" >/dev/null 2>&1 || true
     [[ -f $FIKSTUR/ortam ]] && "$BURASI/hazirla.sh" durdur "$FIKSTUR" >/dev/null 2>&1
     brew untap "$TAP" >/dev/null 2>&1 || true
     brew untap baska/dukkan >/dev/null 2>&1 || true
@@ -279,6 +283,74 @@ else
         >"$GUNLUK/acilmadi-oslog.txt" 2>&1 || true
     tail -30 "$GUNLUK/acilmadi-oslog.txt" | sed 's/^/      /'
 fi
+
+# --- 4b. Mağaza yanıtsızken Yükle: Türkçe ileti, adres ve URL yok ---------------------------
+
+baslik "4b. Yükle, indirme adresi yanıtsız ($KARADELIK): Türkçe 'ulaşılamıyor', adres/URL yok"
+ORNEK_KOK="http://$KARADELIK:$PORT" "$BURASI/hazirla.sh" yayinla "$FIKSTUR" 1.0
+dogrula "keceli ornek kurulu değil" bash -c "! brew list --cask --full-name | grep -qx keceli/magaza/ornek"
+ac a4b-karadelik-kur BAKKAL_SAYFA=magaza BAKKAL_EYLEM=kur:ornek
+bekle_dogrula 120 '^tazele: guncellendi' "tazele: guncellendi (yanıtsız adresli ornek çekildi)"
+bekle_dogrula 400 '^eylem-bitti:' "eylem bitti"
+bekle_satir 5 '^hata-iletisi: '
+EKRAN_BEKLE=1.5 ekran karadelik-kur
+kapat
+tani_goster
+ILETI=$(grep '^hata-iletisi: keceli/magaza/ornek ' "$LOG" | head -1)
+dogrula "eylem-bitti: kur:ornek basarisiz" grep -qx 'eylem-bitti: kur:ornek basarisiz' "$LOG"
+dogrula "brew'un çıktısında bağlantı hatası var (gerçek durum)" grep -qiE '^eylem-cikti: .*(failed to connect|timed out|timeout was reached|couldn.t connect)' "$LOG"
+dogrula "kullanıcı iletisi Türkçe 'ulaşılamıyor': ${ILETI#hata-iletisi: keceli/magaza/ornek }" \
+    test "$ILETI" = "hata-iletisi: keceli/magaza/ornek Uygulama indirilemedi: mağazaya ulaşılamıyor."
+dogrula "iletide URL ya da adres yok" bash -c "! printf '%s' \"\$1\" | grep -qE '://|$KARADELIK|$IP'" _ "$ILETI"
+"$BURASI/hazirla.sh" yayinla "$FIKSTUR" 1.0 >/dev/null   # ornek yine fikstür adresinde
+
+# --- 4c. Aynı token başka bir tap'ten kurulu: Yükle yok, Bakkal üstüne yazmaz ------------------
+
+baslik "4c. $IKINCI/ornek kurulu: keceli/magaza/ornek kartında Yükle yok, kur reddedilir"
+git init -q -b main "$FIKSTUR/ikinci-kaynak"
+mkdir -p "$FIKSTUR/ikinci-kaynak/Casks"
+ORNEK_SHA=$(shasum -a 256 "$FIKSTUR/sunucu/mac/ornek/Ornek-1.0.dmg" | cut -d' ' -f1)
+cat >"$FIKSTUR/ikinci-kaynak/Casks/ornek.rb" <<CASK
+cask "ornek" do
+  version "1.0"
+  sha256 "$ORNEK_SHA"
+
+  url "$KOK/mac/ornek/Ornek-1.0.dmg"
+  name "Ornek (ikinci tap)"
+  desc "Aynı adlı cask, başka bir tap'ten"
+  homepage "https://example.invalid/"
+
+  app "Ornek.app"
+end
+CASK
+git -C "$FIKSTUR/ikinci-kaynak" add -A
+git -c user.name=bakkal-duman -c user.email=bakkal-duman@example.invalid -C "$FIKSTUR/ikinci-kaynak" commit -qm "ikinci ornek"
+git clone -q --bare "$FIKSTUR/ikinci-kaynak" "$FIKSTUR/homebrew-ikinci.git"
+brew tap "$IKINCI" "file://$FIKSTUR/homebrew-ikinci.git" >/dev/null 2>&1
+brew trust --tap "$IKINCI" >/dev/null 2>&1 || true
+if brew install --cask "$IKINCI/ornek" >"$GUNLUK/ikinci-install.txt" 2>&1; then
+    iyi "brew install --cask $IKINCI/ornek"
+else
+    kotu "brew install --cask $IKINCI/ornek başarısız"
+    tail -12 "$GUNLUK/ikinci-install.txt" | sed -e "s#$KOK#<fikstür>#g" -e 's/^/      /'
+fi
+ORNEK_IZI=$(shasum -a 256 /Applications/Ornek.app/Contents/Info.plist 2>/dev/null | cut -d' ' -f1)
+ac a4c-baska-kaynak BAKKAL_SAYFA=magaza BAKKAL_EYLEM=kur:ornek
+bekle_dogrula 120 '^eylem-bitti:' "eylem bitti"
+bekle_satir 10 '^baska-kaynak-notu: '
+EKRAN_BEKLE=1.5 ekran baska-kaynak
+kapat
+tani_goster
+dogrula "baska-kaynak: keceli/magaza/ornek" grep -qx 'baska-kaynak: keceli/magaza/ornek' "$LOG"
+dogrula "kartta not göründü (Yükle yerine)" grep -qx 'baska-kaynak-notu: keceli/magaza/ornek' "$LOG"
+dogrula "kurulu: listesinde keceli ornek yok" bash -c "! grep -qx 'kurulu: keceli/magaza/ornek' '$LOG'"
+dogrula "eylem-bitti: kur:ornek basarisiz (reddedildi)" grep -qx 'eylem-bitti: kur:ornek basarisiz' "$LOG"
+dogrula "Türkçe ret iletisi" grep -qx "hata-iletisi: keceli/magaza/ornek Ornek bu Mac'e başka bir kaynaktan kurulmuş. Bakkal onun üstüne yüklemez." "$LOG"
+dogrula "$IKINCI/ornek hâlâ kurulu, keceli ornek kurulmadı" \
+    bash -c "brew list --cask --full-name | grep -qx '$IKINCI/ornek' && ! brew list --cask --full-name | grep -qx keceli/magaza/ornek"
+dogrula "/Applications/Ornek.app'e dokunulmadı" test "$(shasum -a 256 /Applications/Ornek.app/Contents/Info.plist 2>/dev/null | cut -d' ' -f1)" = "$ORNEK_IZI"
+brew uninstall --cask "$IKINCI/ornek" >/dev/null 2>&1 || true
+brew untap "$IKINCI" >/dev/null 2>&1 || true
 
 # --- 5. Kaldır -------------------------------------------------------------------------------
 

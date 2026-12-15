@@ -76,7 +76,7 @@ cask "bakkal" do
 
   url "$3/mac/bakkal/Bakkal-$1.dmg"
   name "Bakkal"
-  desc "Keceli Mağaza uygulamalarını kurar, günceller ve kaldırır"
+  desc "Keceli Mağaza uygulamalarını yönetir"
   homepage "$3/"
 
   depends_on macos: :sonoma
@@ -122,9 +122,10 @@ yayinla() { # <sürüm>
     source "$D/ortam"
     local surum=$1 sha
     sha=$(shasum -a 256 "$D/sunucu/mac/ornek/Ornek-$surum.dmg" | cut -d' ' -f1)
-    cask_yaz "$surum" "$sha" "$KOK" >"$D/kaynak/Casks/ornek.rb"
+    # ORNEK_KOK: indirme adresinin kökü başka olsun (uçtan uca: yanıtsız adres senaryosu).
+    cask_yaz "$surum" "$sha" "${ORNEK_KOK:-$KOK}" >"$D/kaynak/Casks/ornek.rb"
     gitk -C "$D/kaynak" add -A
-    gitk -C "$D/kaynak" commit -qm "ornek $surum"
+    gitk -C "$D/kaynak" commit -qm "ornek $surum${ORNEK_KOK:+ ($ORNEK_KOK)}"
     gitk -C "$D/kaynak" push -q "$D/sunucu/homebrew-magaza.git" main
     git -C "$D/sunucu/homebrew-magaza.git" update-server-info
     echo "yayınlandı: ornek $surum ($(git -C "$D/kaynak" rev-parse --short HEAD))"

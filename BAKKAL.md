@@ -128,7 +128,11 @@ Adımları şunlardır:
     sürümü bir artırılmış ikinci dmg yayımlanır. Bakkal tap'i kendisi tazeler ve kendi
     cask'ını günceller. Yeniden başlatma çubuğu görünür. "Yeniden başlat" yolu eski
     süreci kapatır, yeni sürüm `/Applications`'tan açılır (LaunchServices'in `Version`'ı B'nin
-    `CFBundleVersion`'ı). Sonda
+    `CFBundleVersion`'ı). Ardından iki senaryo daha koşar. Birinde indirme adresi
+    yanıtsızdır (192.0.2.1). Yükle'ye basılınca kullanıcı iletisi Türkçe "mağazaya
+    ulaşılamıyor" olmalı, içinde adres ya da URL olmamalı. Ötekinde aynı token
+    (`ornek`) başka bir tap'ten kuruludur. Kartta Yükle yerine "Başka bir kaynaktan
+    kurulu" notu görünür ve kurma reddedilir, öbür uygulamaya dokunulmaz. Sonda
     `brew uninstall --cask`.
 14. Çeviri: xliff dışa aktarımı ve `ceviri-denetle.py --xcloc`; simge ve xcloc
     `bakkal-kimlik` artifact'ına, ekran görüntüleri ve günlükler `bakkal-duman`

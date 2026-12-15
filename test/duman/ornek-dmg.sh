@@ -2,6 +2,8 @@
 # Duman testi: içinde en küçük Ornek.app olan Ornek-<sürüm>.dmg dosyalarını üretir.
 # Sürümler Info.plist'te farklıdır, bu yüzden her dmg'nin sha256'sı da farklıdır.
 # Kullanım: test/duman/ornek-dmg.sh <hedef-dizin> [sürüm ...]   (varsayılan: 1.0 1.1)
+# ORNEK_ICNS=<dosya.icns> verilirse uygulamaya kendi simgesi konur (CFBundleIconFile): Bakkal,
+# mağaza simgesine ulaşamadığında yüklü uygulamanın simgesini gösterebilmeli.
 set -euo pipefail
 hedef=${1:?hedef dizin}
 shift
@@ -12,6 +14,12 @@ for surum in "$@"; do
     gecici=$(mktemp -d "${TMPDIR:-/tmp}/ornek-dmg.XXXXXX")
     app="$gecici/Ornek/Ornek.app"
     mkdir -p "$app/Contents/MacOS"
+    simge_anahtari=""
+    if [[ -n ${ORNEK_ICNS:-} && -s $ORNEK_ICNS ]]; then
+        mkdir -p "$app/Contents/Resources"
+        cp "$ORNEK_ICNS" "$app/Contents/Resources/Ornek.icns"
+        simge_anahtari=$'\t<key>CFBundleIconFile</key>\n\t<string>Ornek</string>'
+    fi
     cat >"$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -31,6 +39,7 @@ for surum in "$@"; do
 	<string>$surum</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>11.0</string>
+$simge_anahtari
 </dict>
 </plist>
 PLIST

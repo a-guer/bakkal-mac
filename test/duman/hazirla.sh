@@ -79,11 +79,20 @@ case $komut in
 kur)
     IP=$(ip_bul)
     [[ -n $IP && $IP != 127.* ]] || { echo "loopback olmayan IPv4 adresi bulunamadı" >&2; exit 1; }
-    mkdir -p "$D/sunucu/mac/ornek" "$D/sunucu/simgeler/mac"
-    "$BURASI/ornek-dmg.sh" "$D/sunucu/mac/ornek" 1.0 1.1
+    mkdir -p "$D/sunucu/mac/ornek" "$D/sunucu/simgeler/mac" "$D/simge"
 
+    # İki ayrı görünüşlü simge: mağazanınki (turuncu "M") ve uygulamanın kendi .icns'i (mavi "U"),
+    # ekran görüntüsünde hangi kaynağın gösterildiği gözle de ayırt edilsin. Çizici
+    # (SIMGE_CIZICI = pencere --ciz) yoksa sistemin genel simgesi kullanılır.
     genel=/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns
-    sips -s format png -z 256 256 "$genel" --out "$D/sunucu/simgeler/mac/ornek.png" >/dev/null
+    if [[ -n ${SIMGE_CIZICI:-} ]] && "$SIMGE_CIZICI" --ciz "$D/sunucu/simgeler/mac/ornek.png" E8833A M &&
+        "$SIMGE_CIZICI" --ciz "$D/simge/uygulama.png" 3A7BE8 U; then
+        sips -s format icns "$D/simge/uygulama.png" --out "$D/simge/Ornek.icns" >/dev/null
+    else
+        sips -s format png -z 256 256 "$genel" --out "$D/sunucu/simgeler/mac/ornek.png" >/dev/null
+        cp "$genel" "$D/simge/Ornek.icns"
+    fi
+    ORNEK_ICNS="$D/simge/Ornek.icns" "$BURASI/ornek-dmg.sh" "$D/sunucu/mac/ornek" 1.0 1.1
 
     # Sunucu: boş bir kapı bulunana kadar dene.
     PORT=""

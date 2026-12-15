@@ -27,6 +27,9 @@ enum NotificationReason {
 func sendNotification(title: String, body: String = "", reason: NotificationReason) async {
     let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "sendNotification")
 
+    // Smoke test: no permission prompt on the CI screen, and an install never waits on one.
+    guard !DenemeModu.ayar.etkin else { return }
+
     let center = UNUserNotificationCenter.current()
     let settings = await center.notificationSettings()
 

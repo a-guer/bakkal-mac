@@ -139,9 +139,10 @@ final class BrewService {
         }
     }
 
-    /// Uninstalls the cask
-    func uninstall(_ vm: CaskViewModel, zap: Bool = false) {
-        runTask(for: vm) {
+    /// Uninstalls the cask. Returns the tracking task (the smoke test awaits it).
+    @discardableResult
+    func uninstall(_ vm: CaskViewModel, zap: Bool = false) -> Task<Void, Never> {
+        return runTask(for: vm) {
             vm.progressState = .busy(withTask: String(localized: "Uninstalling", comment: "Uninstall progress text"))
 
             // `BrewKomutu.kaldir` always passes --force: a cask whose files are partly gone — app

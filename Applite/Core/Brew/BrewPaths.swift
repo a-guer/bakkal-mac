@@ -52,8 +52,21 @@ struct BrewPaths {
     }
 
     /// The `brew` executable currently in use (selected in settings).
+    ///
+    /// Smoke test (`BAKKAL_BREW_ADAYLARI`): only the given candidates are used — the first one that
+    /// is an executable file, else the first one (which then fails validation).
     static var currentBrewExecutable: URL {
+        if let adaylar = denemeAdaylari {
+            return adaylar.first { FileManager.default.isExecutableFile(atPath: $0.path(percentEncoded: false)) }
+                ?? adaylar.first
+                ?? URL(fileURLWithPath: "/dev/null")
+        }
         return brewExecutable(for: selectedBrewOption)
+    }
+
+    /// `BAKKAL_BREW_ADAYLARI` (smoke test only); `nil` means normal detection.
+    private static let denemeAdaylari: [URL]? = DenemeModu.ayar.brewAdaylari?.map {
+        URL(fileURLWithPath: $0)
     }
 
     /// Checks if a brew executable path is valid or not
@@ -85,19 +98,27 @@ struct BrewPaths {
     /// `brew --version`. Bakkal never installs or repairs Homebrew.
     ///
     /// - Parameter setPathOption: When `true`, the first match is written to ``selectedBrewOption``.
-    /// - Returns: The matched ``PathOption``, or `nil` if no working brew was found.
-    static func detectHomebrew(setPathOption: Bool) async -> PathOption? {
+    /// - Returns: The matched brew executable, or `nil` if no working brew was found.
+    static func detectHomebrew(setPathOption: Bool) async -> URL? {
+        // Smoke test: only the given candidates, and the saved selection is left alone.
+        if let adaylar = denemeAdaylari {
+            for aday in adaylar {
+                if await isBrewPathValid(at: aday) { return aday }
+            }
+            return nil
+        }
+
         async let appleSilicon = isBrewPathValid(at: brewExecutable(for: .defaultAppleSilicon))
         async let intel = isBrewPathValid(at: brewExecutable(for: .defaultIntel))
 
         if await appleSilicon {
             if setPathOption { selectedBrewOption = .defaultAppleSilicon }
-            return .defaultAppleSilicon
+            return brewExecutable(for: .defaultAppleSilicon)
         }
 
         if await intel {
             if setPathOption { selectedBrewOption = .defaultIntel }
-            return .defaultIntel
+            return brewExecutable(for: .defaultIntel)
         }
 
         return nil

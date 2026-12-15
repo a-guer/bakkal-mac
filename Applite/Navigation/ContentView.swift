@@ -22,6 +22,8 @@ struct ContentView: View {
     /// App search query
     @State var searchInput = ""
 
+    @Environment(\.openSettings) private var openSettings
+
     var body: some View {
         // The setup card is a sibling layer in this top-level ZStack — NOT an `.overlay` modifier
         // on the NavigationSplitView. On macOS the split view is backed by an AppKit NSSplitView
@@ -50,10 +52,30 @@ struct ContentView: View {
             SidebarView(selection: $selection)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216)
         } detail: {
-            if !searchInput.isEmpty {
-                SearchView(query: $searchInput)
-            } else if selection != nil {
-                DetailView(selection: $selection)
+            Group {
+                if caskManager.magazaTanimsiz {
+                    magazaTanimsizView
+                } else if !searchInput.isEmpty {
+                    SearchView(query: $searchInput)
+                } else if selection != nil {
+                    DetailView(selection: $selection)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if caskManager.tazelemeHatasi {
+                    Label("Mağazaya ulaşılamadı; liste bu Mac'teki kopyadan gösteriliyor.",
+                          systemImage: "wifi.exclamationmark")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(8)
+                }
+            }
+        }
+        // Smoke test (`BAKKAL_SAYFA`): open the requested page.
+        .onAppear { denemeSayfasiniAc() }
+        .onChange(of: caskManager.taps) { _, taps in
+            if DenemeModu.ayar.sayfa == "magaza", let tap = taps.first {
+                selection = .tap(tap: tap)
             }
         }
         // Re-runs on launch and whenever the status card's Retry bumps `attempt`.
@@ -70,6 +92,27 @@ struct ContentView: View {
                 selection = requested
                 caskManager.requestedTab = nil
             }
+        }
+    }
+
+    /// The Keceli tap is missing (or its remote is not a store address): nothing to list, and no
+    /// brew command will run. Task 5 replaces this with the full status screen.
+    private var magazaTanimsizView: some View {
+        ContentUnavailableView {
+            Label("Keceli Mağaza bu Mac'te tanımlı değil", systemImage: "storefront")
+        } description: {
+            Text("Mağazayı tanımlamak için Keceli Mağaza'nın KURULUM.md belgesindeki Mac adımlarını izleyin.")
+        }
+    }
+
+    private func denemeSayfasiniAc() {
+        switch DenemeModu.ayar.sayfa {
+        case "yuklu": selection = .installed
+        case "guncellemeler": selection = .updates
+        case "gorevler": selection = .activeTasks
+        case "ayarlar": openSettings()
+        case "hakkinda": NSApp.orderFrontStandardAboutPanel(nil)
+        default: break   // "magaza" waits for the catalog (onChange of taps)
         }
     }
 

@@ -55,8 +55,12 @@ struct AppliteApp: App {
         }
         .defaultSize(width: 600, height: 400)
 
+        // A window restored without its info shows nothing (no placeholder cask).
         WindowGroup("Cask Info", for: CaskAdditionalInfo.self) { $info in
-            CaskInfoWindowView(info: info ?? .dummy)
+            if let info {
+                CaskInfoWindowView(info: info)
+                    .environment(caskManager)
+            }
         }
         .windowResizability(.contentSize)
     }

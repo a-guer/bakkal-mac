@@ -37,7 +37,15 @@ enum DownloadSizeProbe {
     private static let timeout: TimeInterval = 10
 
     /// The size in bytes of the file `url` points at, or `nil` if the host won't say.
-    static func size(of url: URL) async -> Int64? {
+    ///
+    /// Bakkal only ever asks the Keceli store: a URL on any other host (`magazadanMi`, `kok` is
+    /// the store root from the tap remote) returns `nil` without a request.
+    static func size(of url: URL, kok: URL?) async -> Int64? {
+        guard magazadanMi(url, kok: kok) else {
+            logger.info("Size probe skipped: not the store host")
+            return nil
+        }
+
         // Git-clone casks (`url` ends in `.git`, always paired with a `branch` url spec) have no
         // downloadable artifact at all — 516 casks in the catalog. Don't even ask.
         guard url.pathExtension != "git" else { return nil }

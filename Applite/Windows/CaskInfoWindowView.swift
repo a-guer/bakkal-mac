@@ -10,6 +10,8 @@ import SwiftUI
 struct CaskInfoWindowView: View {
     let info: CaskAdditionalInfo
 
+    @Environment(CaskManager.self) private var caskManager
+
     /// Filled in by a live request to the download host; Homebrew itself has no size to give.
     @State private var downloadSize: DownloadSize = .loading
 
@@ -93,7 +95,7 @@ struct CaskInfoWindowView: View {
         .task(id: info.url) {
             downloadSize = .loading
 
-            if let bytes = await DownloadSizeProbe.size(of: info.url) {
+            if let bytes = await DownloadSizeProbe.size(of: info.url, kok: caskManager.magazaKoku) {
                 downloadSize = .known(bytes)
             } else {
                 downloadSize = .unavailable
@@ -152,8 +154,4 @@ struct CaskInfoWindowView: View {
         formatter.timeStyle = .short
         return formatter
     }()
-}
-
-#Preview {
-    CaskInfoWindowView(info: .dummy)
 }

@@ -96,7 +96,7 @@ final class HomebrewBootstrap {
             }
             if Task.isCancelled { return }  // Retry superseded us
             if let detected = await BrewPaths.detectHomebrew(setPathOption: true) {
-                Self.logger.info("Detected brew (\(String(describing: detected))) — ready")
+                Self.logger.info("Detected brew (\(detected.path(percentEncoded: false))) — ready")
                 phase = .ready
                 return
             }

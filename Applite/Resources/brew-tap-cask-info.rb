@@ -1,13 +1,18 @@
 # Prints the JSON representation of the casks in the `keceli/magaza` tap — and
-# only that tap. If the tap is not installed it prints `[]`. Bakkal runs this
-# only after `brew tap-info --json keceli/magaza` showed the tap installed with a
-# store remote (`komutIzinli`).
+# only that tap. If the tap is not installed it prints `[]`.
 #
-# Brew 6 introduced a tap-trust check that `FromPathLoader` enforces via
-# `Homebrew::Trust.require_trusted_cask!` (raises `UntrustedTapError`). Bakkal
-# only reads metadata here — it does not install — so we no-op that method for
-# the duration of this script. Actual `brew install` calls still go through the
-# normal brew CLI invocation and honor trust as usual.
+# Deliberate choice: this script reads cask metadata WITHOUT tap trust.
+# - Bakkal runs it only after `brew tap-info --json keceli/magaza` showed the
+#   tap installed with a store remote (`komutIzinli`): never for any other tap,
+#   never for a GitHub remote.
+# - Brew 6+ enforces tap trust in `FromPathLoader` via
+#   `Homebrew::Trust.require_trusted_cask!` (raises `UntrustedTapError`), so
+#   without trust a fresh store would list nothing. The method is no-op'd for
+#   the duration of this script only; it loads cask files to read them and
+#   installs nothing.
+# - Installs keep Homebrew's trust: `brew install --cask keceli/magaza/<token>`
+#   trusts that one cask itself (CI finding, Homebrew 7); the "Mağazaya
+#   güven" button (Task 5) runs `brew trust --tap keceli/magaza` for the tap.
 
 # Suppress all warnings and logs
 $stderr.reopen(File.new("/dev/null", "w"))

@@ -34,6 +34,11 @@ final class CaskViewModelRegistry {
         return vm
     }
 
+    /// The live view model for a full token, if one exists.
+    func viewModel(forFullToken fullToken: CaskId) -> CaskViewModel? {
+        viewModelsByFullToken[fullToken]
+    }
+
     /// Batch version: returns view models for multiple records, reusing existing instances
     func viewModels(for records: [CaskRecord]) -> [CaskViewModel] {
         records.map { viewModel(for: $0) }

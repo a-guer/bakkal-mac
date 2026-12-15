@@ -443,14 +443,11 @@ enum Shell {
             // Without this every brew command may start a git-based self-update (slow, and it
             // would also run inside install/uninstall progress).
             "HOMEBREW_NO_AUTO_UPDATE": "1",
-            // …but HOMEBREW_NO_AUTO_UPDATE disables two things, not one: the git self-update above
-            // *and* the lightweight JSON API metadata refresh. Without the API refresh brew never
-            // re-downloads the cask catalog, so `brew outdated --cask` compares installed versions
-            // against a permanently frozen cache and reports nothing outdated, forever (issue #159).
-            // This re-enables only the API refresh, leaving the git self-update disabled. Brew
-            // throttles it to one check per HOMEBREW_API_AUTO_UPDATE_SECS (450s), so it is safe to
-            // set on every command.
-            "HOMEBREW_FORCE_API_AUTO_UPDATE": "1",
+            // Bakkal sends no analytics; the Keceli tap is refreshed by Bakkal itself (`TapTazele`),
+            // so brew needs no API or git update of its own.
+            "HOMEBREW_NO_ANALYTICS": "1",
+            // The tap refresh runs git without a terminal; never let it wait on a credential prompt.
+            "GIT_TERMINAL_PROMPT": "0",
             // Pin brew to the system curl (always present on macOS, works without CLT) so it
             // never probes for a Homebrew-installed curl. Cask downloads and the portable-ruby
             // fetch both go through this. Combined with API mode (HOMEBREW_NO_INSTALL_FROM_API

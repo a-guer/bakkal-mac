@@ -35,6 +35,16 @@ final class CaskManager {
     /// Store root (icons), derived from the tap remote; `nil` unless the tap is `komutIzinli`.
     var magazaKoku: URL? { tapDurumu.kok }
 
+    /// `tapDurumu` has been read at least once (until then "not defined" must not flash up).
+    private(set) var tapOkundu = false
+
+    /// The tap was read and is not usable: not installed, or its remote is not a store address.
+    var magazaTanimsiz: Bool { tapOkundu && !komutIzinli(tapDurumu) }
+
+    /// The last store refresh (`MagazaTazele`) failed — e.g. the store is unreachable. The list
+    /// still comes from the local tap copy; the window shows a quiet note.
+    private(set) var tazelemeHatasi = false
+
     /// No working Homebrew was found (the status card is up; no brew command runs).
     var brewYok: Bool { bootstrap.phase == .brewMissing }
 
@@ -184,10 +194,13 @@ final class CaskManager {
 
         guard bootstrap.isBrewReady else {
             Self.logger.error("No usable Homebrew")
+            DenemeModu.tani("brew: yok")
+            DenemeModu.tani("yukleme-bitti")
             return
         }
 
         await loadAll(forceSync: false, surfacingErrorsIn: alert)
+        await denemeEyleminiYap()
     }
 
     /// Explicit reload used by the ⌘R menu action and the load-failure alert's retry. If the
@@ -222,26 +235,113 @@ final class CaskManager {
         return await loadAll(forceSync: forceSync, surfacingErrorsIn: surface)
     }
 
-    /// Reads the tap, then stage 1 (catalog), then — only if the tap is `komutIzinli` — stage 2.
+    /// Reads the tap, then stage 1 (catalog), then — only if the tap is `komutIzinli` — the store
+    /// refresh (re-syncing the catalog if it brought new commits) and stage 2.
+    ///
+    /// The catalog from the local tap copy is shown first, so an unreachable store (refresh timing
+    /// out) never holds the list back.
     @discardableResult
     private func loadAll(forceSync: Bool, surfacingErrorsIn surface: AlertManager) async -> Bool {
         tapDurumu = await MagazaIzni.tapDurumuOku()
+        tapOkundu = true
         let izinli = komutIzinli(tapDurumu)
+        DenemeModu.tani("tap: kurulu=\(tapDurumu.kurulu) izinli=\(izinli) guvenilir=\(tapDurumu.guvenilir.map { String($0) } ?? "yok")")
         if !izinli {
             Self.logger.error("keceli/magaza is not usable (installed: \(self.tapDurumu.kurulu)); no cask commands will run")
         }
 
-        let catalogError = await loadCatalog(forceSync: forceSync, izinli: izinli)
+        var catalogError = await loadCatalog(forceSync: forceSync, izinli: izinli)
+        taniKatalog()
+
+        if izinli {
+            // On the serial brew queue: a pull must not change tap files under a running install.
+            let tazele: MagazaTazele.Sonuc
+            do {
+                tazele = try await brewService.runSerialized { await MagazaTazele.calistir() }
+            } catch {
+                tazele = .hata(error.localizedDescription)
+            }
+            switch tazele {
+            case .guncellendi:
+                tazelemeHatasi = false
+                DenemeModu.tani("tazele: guncellendi")
+                catalogError = await loadCatalog(forceSync: forceSync, izinli: izinli)
+                taniKatalog()
+            case .degismedi:
+                tazelemeHatasi = false
+                DenemeModu.tani("tazele: degismedi")
+            case .hata(let ayrinti):
+                tazelemeHatasi = true
+                DenemeModu.tani("tazele: hata \(ayrinti)")
+            }
+        } else {
+            tazelemeHatasi = false
+        }
+
         if let catalogError {
             surface.show(error: catalogError, title: "Couldn't load app catalog", actions: loadFailureActions(surfacingIn: surface))
         }
 
         if izinli {
             await loadInstalledState(surfacingErrorsIn: surface)
+            for vm in installedViewModels { DenemeModu.tani("kurulu: \(vm.fullToken)") }
+            for vm in outdatedViewModels { DenemeModu.tani("eski: \(vm.fullToken)") }
         } else {
             dataLoader.resetInstalledState()
         }
+        DenemeModu.tani("yukleme-bitti")
         return catalogError == nil
+    }
+
+    /// Smoke-test diagnostics: one `katalog:` line per listed cask.
+    private func taniKatalog() {
+        guard DenemeModu.ayar.tani else { return }
+        for tap in taps {
+            for cask in tap.casks { DenemeModu.tani("katalog: \(cask.fullToken)") }
+        }
+        DenemeModu.tani("katalog-bitti: \(taps.reduce(0) { $0 + $1.casks.count })")
+    }
+
+    // MARK: - Smoke test action
+
+    /// `BAKKAL_EYLEM` was run (it runs once, after the first load).
+    private var denemeEylemiYapildi = false
+
+    /// Smoke test (`BAKKAL_EYLEM=kur|guncelle|kaldir:<token>`): runs the action through
+    /// `BrewService` — the same path as the buttons, tap check included — and prints
+    /// `eylem-bitti: <eylem> basarili|basarisiz|bulunamadi`.
+    private func denemeEyleminiYap() async {
+        guard !denemeEylemiYapildi,
+              let eylem = DenemeModu.ayar.eylem,
+              let hedef = DenemeModu.ayar.eylemHedefi
+        else { return }
+        denemeEylemiYapildi = true
+
+        guard let vm = registry.viewModel(forFullToken: hedef.tamAd) else {
+            DenemeModu.tani("eylem-bitti: \(eylem) bulunamadi")
+            return
+        }
+
+        let task: Task<Void, Never>
+        switch hedef.tur {
+        case "kur": task = brewService.install(vm)
+        case "guncelle": task = brewService.update(vm)
+        default: task = brewService.uninstall(vm)
+        }
+        await task.value
+
+        let basarili: Bool
+        switch hedef.tur {
+        case "kur": basarili = !vm.progressState.isFailed && vm.isInstalled
+        case "guncelle": basarili = !vm.progressState.isFailed && !vm.isOutdated
+        default: basarili = !vm.progressState.isFailed && !vm.isInstalled
+        }
+        if case .failed(let cikti) = vm.progressState {
+            for satir in cikti.split(whereSeparator: \.isNewline).suffix(15) {
+                DenemeModu.tani("eylem-cikti: \(satir)")
+            }
+        }
+        DenemeModu.tani("eylem-bitti: \(eylem) \(basarili ? "basarili" : "basarisiz")")
     }
 
     /// Stage 1: the Keceli catalog from the local tap (synced into the DB).

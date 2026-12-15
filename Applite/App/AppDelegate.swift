@@ -17,6 +17,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     /// password prompt shows Applite's icon. See ``AskpassIcon``.
     func applicationDidFinishLaunching(_ notification: Notification) {
         AskpassIcon.write()
+
+        // Smoke test: started straight from its binary, so bring the window to the front for the
+        // screenshots.
+        if DenemeModu.ayar.etkin {
+            NSApp.activate()
+        }
     }
 
     // Close app after last window closed

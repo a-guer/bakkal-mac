@@ -30,7 +30,6 @@ struct DurumEkrani<Ek: View, Eylemler: View>: View {
             Text(baslik)
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 8)
 
             Text(aciklama)
@@ -38,7 +37,6 @@ struct DurumEkrani<Ek: View, Eylemler: View>: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
 
             if Ek.self != EmptyView.self {
                 ek

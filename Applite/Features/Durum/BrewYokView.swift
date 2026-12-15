@@ -11,19 +11,18 @@ struct BrewYokView: View {
     let bootstrap: HomebrewBootstrap
 
     var body: some View {
-        DurumEkrani(
-            simge: "shippingbox",
-            baslik: "Homebrew bulunamadı",
-            aciklama: "Bakkal, uygulamaları Homebrew ile yükler. /opt/homebrew ya da /usr/local altında çalışan bir Homebrew bulunamadı. Homebrew'u kurduktan sonra yeniden deneyin."
-        ) {
+        ContentUnavailableView {
+            Label("Homebrew bulunamadı", systemImage: "shippingbox")
+        } description: {
+            Text("Bakkal, uygulamaları Homebrew ile yükler. /opt/homebrew ya da /usr/local altında çalışan bir Homebrew bulunamadı. Homebrew'u kurduktan sonra yeniden deneyin.")
+        } actions: {
             Button {
                 bootstrap.requestReload()
             } label: {
                 Label("Yeniden dene", systemImage: "arrow.clockwise")
             }
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
         }
+        .navigationTitle(Text(verbatim: "Bakkal"))
         .onAppear { DenemeModu.tani("durum: brew-yok") }
     }
 }

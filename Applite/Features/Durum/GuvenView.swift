@@ -25,12 +25,10 @@ struct GuvenView: View {
                 Text("Uygulama bilgilerini görmek ve güncellemeleri sorunsuz almak için Keceli Mağaza'ya bir kez güvenin. Bu onay yalnız bu mağaza içindir.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let hata = caskManager.guvenHatasi {
                     Text(hata)
                         .font(.callout)
                         .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

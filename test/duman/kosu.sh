@@ -513,8 +513,12 @@ printf '%s\n' "${alt_uzak:-(alt süreç örneklenmedi)}" | sed 's/^/      alt: /
 # yakalama_uclari <aşama-deseni>: "aşama süreç hedef" satırları. Süreç: eproc varsa o (mDNSResponder
 # DNS'i kimin adına sorduysa o sayılır), yoksa proc; uygulamanın kendisi "UYGULAMA" yazılır
 # (ad $UYGULAMA_ADI'ndan, pktap'ın kestiği 15 karakterle eşlenir). Hedef: a.b.c.d.kapı.
+# DNS yanıtları (kaynak :53) sayılmaz, sorgusu zaten sayılır. Sistem çözücüsünün "local."
+# bölgesi için SOA yoklaması da sayılmaz: brew her açılışta `curl --version` çalıştırır
+# (utils/curl.sh) ve mDNSResponder bu curl adına arada bir "SOA? local." sorar; ad içermez,
+# hiçbir yeri çözmez. Bunlar ayrıca listelenir (yakalama_local_soa).
 yakalama_uclari() {
-    awk -v desen="$1" -v uyg="${UYGULAMA_ADI:0:15}" '$1 ~ desen && $1 != "###" {
+    awk -v desen="$1" -v uyg="${UYGULAMA_ADI:0:15}" '$1 ~ desen && $1 != "###" && $0 !~ /\.53 > / && $0 !~ / SOA\? local\. / {
         sur = "?"; e = ""
         if (match($0, /\(proc [^,)]+/)) sur = substr($0, RSTART + 6, RLENGTH - 6)
         if (match($0, /eproc [^,)]+/)) e = substr($0, RSTART + 6, RLENGTH - 6)
@@ -523,6 +527,10 @@ yakalama_uclari() {
         if (sur != "?" && substr(sur, 1, 15) == uyg) sur = "UYGULAMA"
         hedef = "?"; if (match($0, / > [^ ]+:/)) hedef = substr($0, RSTART + 3, RLENGTH - 4)
         print $1, sur, hedef }' "$YAKALAMA"
+}
+yakalama_local_soa() {
+    grep -E '^s[0-9]' "$YAKALAMA" | grep -E ' SOA\? local\. ' |
+        sed -E 's/^([^ ]+) .*eproc ([^:,)]+).*/\1 \2/' | sort | uniq -c
 }
 bilgi "pktap: $(head -c 300 "$GUNLUK/yakalama.err" 2>/dev/null | tr '\n' ' ')"
 YAKALAMA_CALISIYOR=0
@@ -623,6 +631,8 @@ if ((YAKALAMA_CALISIYOR)); then
     dogrula "Bakkal ve alt süreçleri yalnız $IP.$PORT'a bağlandı (7b'de ayrıca $KARADELIK.$PORT), DNS yok" \
         test -z "$yabanci"
     [[ -n $yabanci ]] && printf '%s\n' "$yabanci" | sort | uniq -c | sed 's/^/      YABANCI: /'
+    soa=$(yakalama_local_soa)
+    bilgi "sayılmayan çözücü yoklaması (SOA? local., ad içermez): $(printf '%s' "${soa:-(hiç)}" | paste -sd';' -)"
     kendi=$(printf '%s\n' "$TUM" | awk -v u="$IP.$PORT" 'NF == 3 && $2 == "UYGULAMA" && $3 == u')
     dogrula "uygulamanın kendi bağlantıları (simge, boyut yoklaması) yakalandı: $(printf '%s\n' "$kendi" | grep -c .) SYN" \
         test -n "$kendi"

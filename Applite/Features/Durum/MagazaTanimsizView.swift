@@ -47,7 +47,7 @@ struct MagazaTanimsizView: View {
                 .font(.system(.body, design: .monospaced))
                 .textSelection(.enabled)
                 .lineLimit(1)
-                .fixedSize()
+                .layoutPriority(1)
 
             Spacer(minLength: 0)
 

@@ -53,6 +53,11 @@ final class CaskManager {
     /// The catalog was built at least once (the store page shows a spinner until then).
     private(set) var katalogYuklendi = false
 
+    /// Installed/outdated state was read at least once (or can't be: the tap isn't usable). An icon
+    /// whose store copy failed waits for this before choosing between the installed app's icon and
+    /// the generic one — otherwise an offline launch would settle on generic before stage 2 lands.
+    private(set) var kuruluDurumHazir = false
+
     /// Why the last store refresh (`MagazaTazele`) failed, or `nil`. The list still comes from the
     /// local tap copy; the window shows the reason as a quiet note (`TazelemeHatasi.aciklama`).
     private(set) var tazelemeHatasi: TazelemeHatasi?
@@ -285,6 +290,7 @@ final class CaskManager {
 
         if izinli {
             await loadInstalledState(surfacingErrorsIn: surface)
+            kuruluDurumHazir = true
             taniDurum()
 
             switch await tazele() {
@@ -305,6 +311,7 @@ final class CaskManager {
         } else {
             tazelemeHatasi = nil
             dataLoader.resetInstalledState()
+            kuruluDurumHazir = true
         }
 
         if let catalogError {

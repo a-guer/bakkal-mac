@@ -146,6 +146,15 @@ ekran() {
     else
         screencapture -x "$EKRAN/$1.png" && bilgi "ekran: $1.png (tüm ekran)"
     fi
+    # Teşhis (EKRAN_GEC=<sn>): aynı pencerenin bir de geç görüntüsü ve o anki ana iş parçacığı
+    # örneği; erken görüntü eksik çizilmişse çizimin gecikmesi mi, takılma mı ayrılır.
+    if [[ -n ${EKRAN_GEC:-} ]]; then
+        sample "$PID" 1 -file "$GUNLUK/ekran-$1-sample.txt" >/dev/null 2>&1 || true
+        sleep "$EKRAN_GEC"
+        if [[ -n $wid ]] && screencapture -x -o -l"$wid" "$EKRAN/$1-gec.png" 2>/dev/null; then
+            bilgi "ekran: $1-gec.png (+$EKRAN_GEC sn)"
+        fi
+    fi
 }
 
 # --- Ağ örnekleri (senaryo 6) ----------------------------------------------------------------
@@ -314,7 +323,7 @@ baslik "1. Tap tanımlı değil"
 ac s1-tanimli-degil
 bekle_dogrula 60 '^yukleme-bitti' "yükleme bitti"
 bekle_satir 5 '^durum: magaza-tanimsiz'
-ekran tanimli-degil
+EKRAN_GEC=6 ekran tanimli-degil
 kapat
 tani_goster
 dogrula "tap: kurulu=false" grep -q '^tap: kurulu=false izinli=false' "$LOG"
@@ -383,7 +392,7 @@ katalog_betigi stderr-acik bakkal_ortami "$BREW" ruby "$FIKSTUR/betik-stderr-aci
 ac s3a-magaza-guvensiz BAKKAL_SAYFA=magaza
 bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
 bekle_satir 10 '^guven-dugmesi: gorunur'
-ekran magaza-guvensiz
+EKRAN_GEC=6 ekran magaza-guvensiz
 kapat
 tani_goster
 dogrula "güvenmeden önce: tap izinli, guvenilir=false" grep -q '^tap: kurulu=true izinli=true guvenilir=false' "$LOG"
@@ -543,7 +552,10 @@ kapat
 tani_goster
 dogrula "tazele: hata ulasilamadi (ölümcül değil, ayrı Türkçe metin)" grep -q '^tazele: hata ulasilamadi' "$LOG"
 dogrula "katalog yerel kopyadan: $TAM" test "$(katalog)" = "katalog: $TAM"
+# Ornek burada kurulu (4'te kuruldu, 5'te güncellendi): mağaza simgesi gelmeyince kurulu .app'in
+# kendi simgesi beklenir; "genel", kurulu durumu okunmadan yedeğe karar verildiği anlamına gelir.
 dogrula "simge yedeğe düştü: $(grep '^simge: ornek ' "$LOG" | head -1)" grep -qE '^simge: ornek (genel|uygulama)$' "$LOG"
+dogrula "kurulu uygulamanın simgesi (simge: ornek uygulama)" grep -qx 'simge: ornek uygulama' "$LOG"
 
 # --- 7b. Yanıt vermeyen adres (karadelik) ----------------------------------------------------
 # Tailnet kapalıyken mağaza adresi yanıt vermez (bağlantı reddedilmez, sessizce düşer). Yüklü

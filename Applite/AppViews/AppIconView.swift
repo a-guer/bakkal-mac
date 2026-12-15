@@ -69,11 +69,20 @@ struct AppIconView: View {
         }
         .frame(width: size, height: size)
         .animation(.easeInOut(duration: 0.2), value: asama)
-        .task(id: magazaSonucu) {
+        .task(id: Adim(magazaSonucu: magazaSonucu, kuruluDurumHazir: caskManager.kuruluDurumHazir)) {
             switch magazaSonucu {
-            case true?: SimgeTanisi.bildir(cask.token, .magaza)
-            case false?: await yereleDus()
-            case nil: break
+            case true?:
+                SimgeTanisi.bildir(cask.token, .magaza)
+            case false?:
+                // Whether the app is installed isn't known yet: keep the placeholder; this task
+                // runs again when it is.
+                guard caskManager.kuruluDurumHazir else {
+                    asama = .yerelAraniyor
+                    return
+                }
+                await yereleDus()
+            case nil:
+                break
             }
         }
         // A new store root (the tap was read, or changed) gets a fresh try from the store.
@@ -83,9 +92,18 @@ struct AppIconView: View {
         }
     }
 
-    /// Steps 2 and 3: the installed app's icon, else the monogram.
+    /// What the fallback depends on (the `task` re-runs when either changes).
+    private struct Adim: Equatable {
+        let magazaSonucu: Bool?
+        let kuruluDurumHazir: Bool
+    }
+
+    /// Steps 2 and 3: the installed app's icon, else the monogram. Settles once.
     private func yereleDus() async {
-        guard asama == .magaza else { return }
+        switch asama {
+        case .uygulama, .genel: return
+        case .magaza, .yerelAraniyor: break
+        }
         asama = .yerelAraniyor
         if cask.isInstalled,
            let veri = await YukluUygulamaSimgesi.veri(token: cask.token, ad: cask.name),

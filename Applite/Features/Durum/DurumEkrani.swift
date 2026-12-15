@@ -52,6 +52,8 @@ struct DurumEkrani<Ek: View, Eylemler: View>: View {
         .padding(.horizontal, 40)
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The page has no title of its own; without this the window shows the bundle name.
+        .navigationTitle(Text(verbatim: "Bakkal"))
     }
 }
 

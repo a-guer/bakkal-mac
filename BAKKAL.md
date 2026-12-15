@@ -127,7 +127,8 @@ Adımları şunlardır:
     `/Applications/Bakkal.app` açılır (`katalog:` satırları). Kendini güncelleme turu:
     sürümü bir artırılmış ikinci dmg yayımlanır. Bakkal tap'i kendisi tazeler ve kendi
     cask'ını günceller. Yeniden başlatma çubuğu görünür. "Yeniden başlat" yolu eski
-    süreci kapatır, yeni sürüm `/Applications`'tan açılır (CDHash B). Sonda
+    süreci kapatır, yeni sürüm `/Applications`'tan açılır (LaunchServices'in `Version`'ı B'nin
+    `CFBundleVersion`'ı). Sonda
     `brew uninstall --cask`.
 14. Çeviri: xliff dışa aktarımı ve `ceviri-denetle.py --xcloc`; simge ve xcloc
     `bakkal-kimlik` artifact'ına, ekran görüntüleri ve günlükler `bakkal-duman`

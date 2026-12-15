@@ -166,6 +166,7 @@ DMG_B=$("$DEPO/betikler/dmg.sh" "$APP_B" "$GUNLUK" | tail -1)
 bilgi "B: $DMG_B ($(plist_oku "$APP_B" CFBundleShortVersionString) / $(plist_oku "$APP_B" CFBundleVersion))"
 dogrula "B dmg'si üretildi: Bakkal-$SURUM_B.dmg" test "$(basename "${DMG_B:-yok}")" = "Bakkal-$SURUM_B.dmg"
 CDHASH_B=$(cdhash "$APP_B")
+YAPI_B=$(plist_oku "$APP_B" CFBundleVersion)
 codesign -d --entitlements - --xml "$APP_B" >"$GUNLUK/b-yetkiler.plist" 2>/dev/null || true
 
 # --- 2. Kurulum: brew install --cask keceli/magaza/bakkal ------------------------------------
@@ -192,6 +193,8 @@ dogrula "$KURULU sürümü $SURUM_A ($(plist_oku "$KURULU" CFBundleShortVersionS
 dogrula "karantina işareti kaldırıldı (postflight)" karantinasiz
 dogrula "kurulu imza geçerli" codesign --verify --deep --strict "$KURULU"
 CDHASH_A=$(cdhash "$KURULU")
+YAPI_A=$(plist_oku "$KURULU" CFBundleVersion)
+dogrula "A ve B'nin CFBundleVersion'ı farklı ($YAPI_A / $YAPI_B)" test -n "$YAPI_A" -a "$YAPI_A" != "$YAPI_B"
 bilgi "CDHash A: $CDHASH_A  B: $CDHASH_B"
 dogrula "A ve B'nin kod özeti farklı" test -n "$CDHASH_A" -a -n "$CDHASH_B" -a "$CDHASH_A" != "$CDHASH_B"
 bilgi "spctl (bilgi; ad-hoc imza Gatekeeper'dan geçmez, karantina olmadığı için sorulmaz): $(spctl --assess --type execute -vv "$KURULU" 2>&1 | head -2 | paste -sd' ' -)"
@@ -257,11 +260,15 @@ if [[ -n $YENI ]]; then
     YENI_KOMUT=$(ps -o command= -p "$YENI")
     dogrula "yeni süreç /Applications'tan: $YENI_KOMUT" test "${YENI_KOMUT%% -psn*}" = "$KURULU_EXE"
     dogrula "yeni süreç eski çıktıktan sonra başladı" \
-        test "$(LC_ALL=C date -j -f '%a %b %d %T %Y' "$(LC_ALL=C ps -o lstart= -p "$YENI")" +%s)" -ge "$((CIKIS_ANI - 1))"
+        test "$(LC_ALL=C date -j -f '%a %b %d %T %Y' "$(LC_ALL=C ps -o lstart= -p "$YENI" | sed 's/ *$//')" +%s)" -ge "$((CIKIS_ANI - 1))"
     dogrula "yeni süreci LaunchServices açtı (ppid 1, open -n)" test "$(ps -o ppid= -p "$YENI" | tr -d ' ')" = 1
-    dogrula "yeni süreç B'nin kodunu çalıştırıyor (CDHash $(cdhash "$YENI"))" test "$(cdhash "$YENI")" = "$CDHASH_B"
+    # codesign bir pid'in imzasını diskteki yoldan okur (eski süreç için de B'yi yazdı): bilgi.
+    bilgi "yeni sürecin codesign özeti (bilgi): $(cdhash "$YENI")"
     lsappinfo info "$(lsappinfo find pid="$YENI" 2>/dev/null)" >"$GUNLUK/yeni-surec-lsappinfo.txt" 2>&1
     sed 's/^/      /' "$GUNLUK/yeni-surec-lsappinfo.txt" | head -14
+    # LaunchServices'in açtığı paketin CFBundleVersion'ı: A'da $YAPI_A, B'de $YAPI_B.
+    dogrula "LaunchServices yeni süreci B olarak açtı (Version=\"$YAPI_B\", A'da $YAPI_A)" \
+        grep -qE "pid = $YENI .*Version=\"$YAPI_B\"" "$GUNLUK/yeni-surec-lsappinfo.txt"
     for _ in $(seq 1 60); do [[ -n $PENCERE ]] && "$PENCERE" "$YENI" >/dev/null 2>&1 && break; sleep 0.5; done
     EKRAN_BEKLE=3 ekran yeni-surum "$YENI"
     dogrula "tek Bakkal süreci çalışıyor ($(bakkal_surecleri))" test "$(bakkal_surecleri)" = "$YENI"

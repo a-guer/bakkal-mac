@@ -30,7 +30,9 @@ TAP=keceli/magaza
 TAM=keceli/magaza/bakkal
 KURULU=/Applications/Bakkal.app
 KURULU_EXE=$KURULU/Contents/MacOS/Bakkal
-KARADELIK=192.0.2.1   # TEST-NET-1: bağlantı yanıtsız kalır (tailnet kapalıyken mağaza adresi gibi)
+# Kapalı kapı: bağlantı hemen reddedilir. (Yanıtsız adres, 192.0.2.1, koşu 49532963650'da brew'un
+# curl yeniden denemeleriyle 400 sn'yi aştı; aynı "Failed to connect" izi birim testlerde de var.)
+KAPALI_KAPI=1
 IKINCI=baska/ikinci   # aynı token'lı `ornek`'i gerçekten kurulabilen ikinci bir tap
 hata=0
 PID=""
@@ -284,16 +286,17 @@ else
     tail -30 "$GUNLUK/acilmadi-oslog.txt" | sed 's/^/      /'
 fi
 
-# --- 4b. Mağaza yanıtsızken Yükle: Türkçe ileti, adres ve URL yok ---------------------------
+# --- 4b. Mağazaya ulaşılamıyorken Yükle: Türkçe ileti, adres ve URL yok ---------------------
 
-baslik "4b. Yükle, indirme adresi yanıtsız ($KARADELIK): Türkçe 'ulaşılamıyor', adres/URL yok"
-ORNEK_KOK="http://$KARADELIK:$PORT" "$BURASI/hazirla.sh" yayinla "$FIKSTUR" 1.0
+baslik "4b. Yükle, indirme adresi bağlantıyı reddediyor (kapı $KAPALI_KAPI): Türkçe 'ulaşılamıyor', adres/URL yok"
+dogrula "kapı $KAPALI_KAPI gerçekten kapalı" bash -c "! curl -s -m 5 -o /dev/null 'http://$IP:$KAPALI_KAPI/'"
+ORNEK_KOK="http://$IP:$KAPALI_KAPI" "$BURASI/hazirla.sh" yayinla "$FIKSTUR" 1.0
 dogrula "keceli ornek kurulu değil" bash -c "! brew list --cask --full-name | grep -qx keceli/magaza/ornek"
-ac a4b-karadelik-kur BAKKAL_SAYFA=magaza BAKKAL_EYLEM=kur:ornek
-bekle_dogrula 120 '^tazele: guncellendi' "tazele: guncellendi (yanıtsız adresli ornek çekildi)"
-bekle_dogrula 400 '^eylem-bitti:' "eylem bitti"
+ac a4b-ulasilamadi-kur BAKKAL_SAYFA=magaza BAKKAL_EYLEM=kur:ornek
+bekle_dogrula 120 '^tazele: guncellendi' "tazele: guncellendi (kapalı adresli ornek çekildi)"
+bekle_dogrula 240 '^eylem-bitti:' "eylem bitti"
 bekle_satir 5 '^hata-iletisi: '
-EKRAN_BEKLE=1.5 ekran karadelik-kur
+EKRAN_BEKLE=1.5 ekran ulasilamadi-kur
 kapat
 tani_goster
 ILETI=$(grep '^hata-iletisi: keceli/magaza/ornek ' "$LOG" | head -1)
@@ -301,7 +304,7 @@ dogrula "eylem-bitti: kur:ornek basarisiz" grep -qx 'eylem-bitti: kur:ornek basa
 dogrula "brew'un çıktısında bağlantı hatası var (gerçek durum)" grep -qiE '^eylem-cikti: .*(failed to connect|timed out|timeout was reached|couldn.t connect)' "$LOG"
 dogrula "kullanıcı iletisi Türkçe 'ulaşılamıyor': ${ILETI#hata-iletisi: keceli/magaza/ornek }" \
     test "$ILETI" = "hata-iletisi: keceli/magaza/ornek Uygulama indirilemedi: mağazaya ulaşılamıyor."
-dogrula "iletide URL ya da adres yok" bash -c "! printf '%s' \"\$1\" | grep -qE '://|$KARADELIK|$IP'" _ "$ILETI"
+dogrula "iletide URL ya da adres yok" bash -c "! printf '%s' \"\$1\" | grep -qE '://|$IP'" _ "$ILETI"
 "$BURASI/hazirla.sh" yayinla "$FIKSTUR" 1.0 >/dev/null   # ornek yine fikstür adresinde
 
 # --- 4c. Aynı token başka bir tap'ten kurulu: Yükle yok, Bakkal üstüne yazmaz ------------------

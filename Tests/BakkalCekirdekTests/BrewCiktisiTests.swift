@@ -84,3 +84,26 @@ struct EskiCasklarTests {
         #expect(eskiCasklar(json: Data(metin.utf8), kurulu: ["keceli/magaza/plaatje"]) == [])
     }
 }
+
+@Suite("JSON kesiti")
+struct JsonKesitiTests {
+    @Test("öncesi ve sonrası uyarılı çıktıdan JSON gövdesi", arguments: [
+        ("[{\"a\":1}]", "[{\"a\":1}]"),
+        ("Warning: x\n[{\"a\":1}]\n", "[{\"a\":1}]"),
+        ("Warning: y\n{\"casks\":[]}\nWarning: z", "{\"casks\":[]}"),
+        ("  {\"formulae\":[],\"casks\":[{\"name\":\"a\"}]}  ", "{\"formulae\":[],\"casks\":[{\"name\":\"a\"}]}"),
+    ])
+    func kesit(metin: String, beklenen: String) throws {
+        let veri = try #require(jsonKesiti(metin))
+        #expect(String(decoding: veri, as: UTF8.self) == beklenen)
+    }
+
+    @Test("JSON yoksa nil", arguments: [
+        "",
+        "Error: No available tap keceli/magaza.",
+        "]x[",
+    ])
+    func yok(metin: String) {
+        #expect(jsonKesiti(metin) == nil)
+    }
+}

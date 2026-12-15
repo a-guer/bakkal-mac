@@ -6,12 +6,30 @@
 // (Applite/Core/Brew/BrewService.swift, InstalledCaskService.swift).
 import Foundation
 
-/// Bir brew komutu kurulamadı.
+/// Bir brew komutu kurulamadı ya da çalıştırılmadı.
 enum KomutHatasi: Error, Equatable {
     /// Ad `keceli/magaza/<token>` biçiminde değil; bütün komut reddedildi.
     case keceliDisi(String)
     /// Hiç ad verilmedi.
     case bos
+    /// Komuttan hemen önce okunan tap durumu `komutIzinli` değil: tap kurulu
+    /// değil ya da remote'u mağaza adresi değil. brew çalıştırılmadı.
+    case tapIzinsiz
+}
+
+extension KomutHatasi: LocalizedError {
+    /// Kullanıcıya gösterilir (uygulama kartı, Görevler); arayüz yalnız Türkçe.
+    var errorDescription: String? {
+        switch self {
+        case .keceliDisi(let ad):
+            "\(ad) Keceli Mağaza'dan değil. Bakkal yalnız Keceli Mağaza uygulamalarıyla çalışır."
+        case .bos:
+            "Hiç uygulama seçilmedi."
+        case .tapIzinsiz:
+            "Keceli Mağaza bu Mac'te tanımlı değil ya da adresi bir mağaza adresi değil. "
+                + "Bakkal güvenlik için bu işlemi yapmadı."
+        }
+    }
 }
 
 /// `keceli/magaza/<token>`: token küçük harf ya da rakamla başlar, yalnız
@@ -77,6 +95,12 @@ enum BrewKomutu {
     /// `trust keceli/magaza` (Homebrew 6). Biçim Task 3'te CI kanıtıyla doğrulanır.
     static func guven() -> [String] {
         ["trust", KeceliMagaza.tap]
+    }
+
+    /// `tap-info --json keceli/magaza`: ad geçen her komuttan önce yeniden okunur
+    /// (`TapDurumu.coz`, `komutIzinli`). Cask adı içermez.
+    static func tapBilgisi() -> [String] {
+        ["tap-info", "--json", KeceliMagaza.tap]
     }
 
     /// Boş liste `.bos`; ilk Keceli dışı ad `.keceliDisi` ile bütün komutu reddeder.

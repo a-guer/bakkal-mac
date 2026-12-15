@@ -100,6 +100,18 @@ struct BrewKomutuTests {
     func sabitler() {
         #expect(BrewKomutu.liste() == ["list", "--cask", "--full-name"])
         #expect(BrewKomutu.guven() == ["trust", "keceli/magaza"])
+        #expect(BrewKomutu.tapBilgisi() == ["tap-info", "--json", "keceli/magaza"])
+    }
+
+    @Test("komut hatalarının açıklaması Türkçe ve boş değil")
+    func hataAciklamasi() {
+        let izinsiz = KomutHatasi.tapIzinsiz.localizedDescription
+        #expect(izinsiz.contains("Keceli Mağaza"))
+        #expect(izinsiz.contains("tanımlı"))
+        #expect(KomutHatasi.keceliDisi("baska/dukkan/ornek").localizedDescription.contains("baska/dukkan/ornek"))
+        #expect(KomutHatasi.keceliDisi("x").localizedDescription.contains("Keceli Mağaza"))
+        #expect(!KomutHatasi.bos.localizedDescription.isEmpty)
+        #expect(!KomutHatasi.bos.localizedDescription.contains("operation couldn"))
     }
 
     @Test("eskiler: --json=v2 ve yalnız Keceli adları")

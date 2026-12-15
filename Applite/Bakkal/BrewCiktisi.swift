@@ -10,6 +10,16 @@ func keceliKurulular(listeCiktisi: String) -> [String] {
         .filter(keceliMi)
 }
 
+/// brew çıktısındaki JSON gövdesi: ilk `[` ya da `{`'dan, ona uyan son `]` ya
+/// da `}`'ye kadar. brew JSON'un önüne ve ardına uyarı satırları yazabilir
+/// (çıkış birleşik stdout+stderr okunur). JSON yoksa `nil`; içerik denetlenmez.
+func jsonKesiti(_ metin: String) -> Data? {
+    guard let bas = metin.firstIndex(where: { $0 == "[" || $0 == "{" }) else { return nil }
+    let kapanis: Character = metin[bas] == "[" ? "]" : "}"
+    guard let son = metin.lastIndex(of: kapanis), son > bas else { return nil }
+    return Data(metin[bas...son].utf8)
+}
+
 /// Güncellemesi olan bir Keceli cask'ı.
 struct EskiCask: Equatable {
     /// `keceli/magaza/<token>`.

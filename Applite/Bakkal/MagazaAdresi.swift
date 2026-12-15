@@ -10,19 +10,29 @@ private let depoEkleri = ["/homebrew-magaza.git", "/homebrew-magaza"]
 ///
 /// Yalnız `http`/`https` kabul edilir. Sondaki `/homebrew-magaza.git` ya da
 /// `/homebrew-magaza` atılır; ikisi de yoksa, sorgu ya da parça varsa `nil`.
+/// Remote'taki `kullanıcı:parola` köke taşınmaz.
+///
+/// GitHub (`github.com` ve alt adları) mağaza değildir: `brew tap keceli/magaza`
+/// adressiz yapılırsa ya da tap yokken `brew install keceli/magaza/x` çalışırsa
+/// Homebrew `github.com/keceli/homebrew-magaza`'yı (üçüncü kişi deposu) tap'ler.
+/// Mağaza hiçbir zaman GitHub'da durmaz.
 ///
 ///     http://10.0.0.5:8800/homebrew-magaza.git → http://10.0.0.5:8800
 ///     https://ornek.test/a/homebrew-magaza     → https://ornek.test/a
+///     https://github.com/keceli/homebrew-magaza → nil
 func magazaKoku(tapRemote: String) -> URL? {
     guard var bilesen = URLComponents(string: tapRemote),
           let sema = bilesen.scheme?.lowercased(), sema == "http" || sema == "https",
-          let sunucu = bilesen.host, !sunucu.isEmpty,
+          let sunucu = bilesen.host?.lowercased(), !sunucu.isEmpty,
+          sunucu != "github.com", !sunucu.hasSuffix(".github.com"),
           bilesen.percentEncodedQuery == nil, bilesen.percentEncodedFragment == nil
     else { return nil }
 
     let yol = bilesen.percentEncodedPath
     guard let ek = depoEkleri.first(where: { yol.hasSuffix($0) }) else { return nil }
     bilesen.scheme = sema
+    bilesen.user = nil
+    bilesen.password = nil
     bilesen.percentEncodedPath = String(yol.dropLast(ek.count))
     return bilesen.url
 }

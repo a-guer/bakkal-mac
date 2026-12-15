@@ -34,3 +34,23 @@ struct TapDurumu: Equatable {
         let remote: String?
     }
 }
+
+/// Bakkal'ın brew'a bir cask adı verip veremeyeceği.
+///
+/// Tap kurulu değilken `brew install --cask keceli/magaza/x`, Homebrew'a
+/// `github.com/keceli/homebrew-magaza`'yı (üçüncü kişi deposu) kendiliğinden
+/// tap'letir. Bu yüzden ad geçen her komuttan hemen önce tap yeniden okunur ve
+/// yalnız tap kuruluysa ve remote'u bir mağaza adresiyse (`magazaKoku` nil
+/// değil: http/https, GitHub değil) izin verilir.
+func komutIzinli(_ tap: TapDurumu) -> Bool {
+    guard tap.kurulu, let remote = tap.remote else { return false }
+    return magazaKoku(tapRemote: remote) != nil
+}
+
+extension TapDurumu {
+    /// Mağaza kök adresi (simgeler); tap `komutIzinli` değilse `nil`.
+    var kok: URL? {
+        guard komutIzinli(self), let remote else { return nil }
+        return magazaKoku(tapRemote: remote)
+    }
+}

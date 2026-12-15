@@ -23,3 +23,9 @@ outdated-v2.json
   test/cmd/outdated_spec.rb beklenen çıktısıyla aynı biçim.
   `ornek` hem homebrew/cask'ta hem keceli/magaza'da olabilecek bir addır;
   Caskroom token'la anahtarlandığından aynı anda yalnız biri kurulu olabilir.
+
+CI "brew trust keşfi" (betikler/guven-kesfi.sh, Homebrew 7.0.20, macos-26-intel,
+koşu 49426129757) ile doğrulandı:
+  `trusted` alanı tap-info --json'da her zaman var; özel remote'lu tap'te
+  `brew trust --tap <tap>` öncesi false, sonrası true. Güven remote adresine
+  yazılır ("Trusted tap: file:///…/homebrew-uzak.git").

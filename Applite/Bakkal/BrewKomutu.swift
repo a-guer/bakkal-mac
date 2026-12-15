@@ -92,9 +92,11 @@ enum BrewKomutu {
         ["outdated", "--cask", "--json=v2"] + (try denetle(kurulu))
     }
 
-    /// `trust keceli/magaza` (Homebrew 6). Biçim Task 3'te CI kanıtıyla doğrulanır.
+    /// `trust --tap keceli/magaza`. CI keşfi (Homebrew 7.0.20): `--tap, --taps
+    /// Trust the named tap.`; özel remote'lu tap'te güven remote adresine yazılır
+    /// (`Trusted tap: <remote>`), yani remote değişirse güven düşer.
     static func guven() -> [String] {
-        ["trust", KeceliMagaza.tap]
+        ["trust", "--tap", KeceliMagaza.tap]
     }
 
     /// `tap-info --json keceli/magaza`: ad geçen her komuttan önce yeniden okunur

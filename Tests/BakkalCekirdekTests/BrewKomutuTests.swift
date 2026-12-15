@@ -99,7 +99,8 @@ struct BrewKomutuTests {
     @Test("liste, güven")
     func sabitler() {
         #expect(BrewKomutu.liste() == ["list", "--cask", "--full-name"])
-        #expect(BrewKomutu.guven() == ["trust", "keceli/magaza"])
+        // CI keşfi (Homebrew 7.0.20): `brew trust --help` → "--tap, --taps  Trust the named tap."
+        #expect(BrewKomutu.guven() == ["trust", "--tap", "keceli/magaza"])
         #expect(BrewKomutu.tapBilgisi() == ["tap-info", "--json", "keceli/magaza"])
     }
 

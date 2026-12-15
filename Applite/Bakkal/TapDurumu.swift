@@ -11,8 +11,14 @@ struct TapDurumu: Equatable {
     let kurulu: Bool
     /// Tap'in git remote'u; mağaza kökü buradan çıkarılır (`magazaKoku`).
     let remote: String?
-    /// Homebrew 6 tap güveni. Hangi alandan okunacağına Task 3'teki CI
-    /// kanıtıyla karar verilecek; o zamana kadar her zaman `nil`.
+    /// Tap güveni: `tap-info --json`'daki `trusted` alanı
+    /// (`Homebrew::Trust.trusted_tap?`). Alan yoksa (eski Homebrew) `nil`.
+    ///
+    /// CI keşfi (Homebrew 7.0.20): özel remote'lu tap `brew trust --tap` öncesi
+    /// `false`, sonrası `true`. Güvenilmeyen tap'te `brew info` reddedilir
+    /// ("Refusing to load cask … from untrusted tap"); `brew install --cask
+    /// <tam ad>` ise yalnız o cask'a kendiliğinden güvenir ve kurar, tap
+    /// `false` kalır.
     let guvenilir: Bool?
 
     static let kuruluDegil = TapDurumu(kurulu: false, remote: nil, guvenilir: nil)
@@ -24,7 +30,7 @@ struct TapDurumu: Equatable {
               let girdi = girdiler.first(where: { $0.name == KeceliMagaza.tap }),
               girdi.installed == true
         else { return .kuruluDegil }
-        return TapDurumu(kurulu: true, remote: girdi.remote, guvenilir: nil)
+        return TapDurumu(kurulu: true, remote: girdi.remote, guvenilir: girdi.trusted)
     }
 
     /// `Tap#to_hash`'in kullanılan alanları; diğerleri yok sayılır.
@@ -32,6 +38,7 @@ struct TapDurumu: Equatable {
         let name: String?
         let installed: Bool?
         let remote: String?
+        let trusted: Bool?
     }
 }
 

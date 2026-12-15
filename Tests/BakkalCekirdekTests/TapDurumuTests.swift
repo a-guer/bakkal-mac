@@ -9,7 +9,35 @@ struct TapDurumuTests {
         let durum = TapDurumu.coz(try ornekVeri("tap-info-kurulu"))
         #expect(durum.kurulu)
         #expect(durum.remote == "http://10.0.0.5:8800/homebrew-magaza.git")
-        #expect(durum.guvenilir == nil) // Task 3'e kadar
+        #expect(durum.guvenilir == true) // örnek veride "trusted": true
+    }
+
+    /// `trusted` = `Homebrew::Trust.trusted_tap?` (`Tap#to_hash`); CI keşfinde (Homebrew 7.0.20)
+    /// `brew trust --tap` öncesi false, sonrası true.
+    @Test("trusted alanı → guvenilir", arguments: [
+        ("true", true as Bool?),
+        ("false", false as Bool?),
+    ])
+    func guven(deger: String, beklenen: Bool?) {
+        let json = """
+        [{"name": "keceli/magaza", "installed": true, "trusted": \(deger),
+          "remote": "http://10.0.0.5:8800/homebrew-magaza.git"}]
+        """
+        let durum = TapDurumu.coz(Data(json.utf8))
+        #expect(durum.kurulu)
+        #expect(durum.guvenilir == beklenen)
+    }
+
+    @Test("trusted alanı yok (eski Homebrew) → guvenilir nil")
+    func guvenYok() {
+        let json = """
+        [{"name": "keceli/magaza", "installed": true,
+          "remote": "http://10.0.0.5:8800/homebrew-magaza.git"}]
+        """
+        let durum = TapDurumu.coz(Data(json.utf8))
+        #expect(durum.kurulu)
+        #expect(durum.remote == "http://10.0.0.5:8800/homebrew-magaza.git")
+        #expect(durum.guvenilir == nil)
     }
 
     @Test("[] → kurulu değil")

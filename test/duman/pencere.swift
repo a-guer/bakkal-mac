@@ -2,6 +2,7 @@
 //   pencere <pid>        sürecin ekrandaki en büyük olağan (katman 0) penceresinin numarası
 //                        (`screencapture -l<numara>` için); pencere yoksa çıkış 1.
 //   pencere <pid> --on   aynı, ama en öndeki pencere (Ayarlar gibi sonradan açılanlar için).
+//   pencere --liste      ekrandaki bütün pencereler, önden arkaya (teşhis).
 //   pencere --ikon [yol] simge servisini yoklar: bir .app simgesi (varsayılan Hesap Makinesi)
 //                        ister ve boyutunu yazar. Simge servisi (iconservicesd) yanıt vermezse
 //                        asılı kalır; çağıran zaman aşımı koyar.
@@ -49,6 +50,25 @@ if argumanlar.count == 5, argumanlar[1] == "--ciz" {
     NSGraphicsContext.restoreGraphicsState()
     guard let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }
     do { try png.write(to: URL(fileURLWithPath: cikti)) } catch { exit(1) }
+    exit(0)
+}
+
+if argumanlar.count == 2, argumanlar[1] == "--liste" {
+    // Teşhis: ekrandaki bütün pencereler, önden arkaya (sahip, pid, katman, alan, numara, durum).
+    let hepsi = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                            kCGNullWindowID) as? [[String: Any]]) ?? []
+    for pencere in hepsi {
+        let sahip = pencere[kCGWindowOwnerName as String] as? String ?? "?"
+        let pid = pencere[kCGWindowOwnerPID as String] as? Int ?? -1
+        let katman = pencere[kCGWindowLayer as String] as? Int ?? -1
+        let numara = pencere[kCGWindowNumber as String] as? Int ?? -1
+        let ad = pencere[kCGWindowName as String] as? String ?? ""
+        let saydamlik = pencere[kCGWindowAlpha as String] as? Double ?? -1
+        let sinirlar = (pencere[kCGWindowBounds as String] as? NSDictionary)
+            .flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) } ?? .zero
+        print("\(numara)\t\(sahip)[\(pid)]\tkatman=\(katman)\talfa=\(saydamlik)\t"
+              + "\(Int(sinirlar.minX)),\(Int(sinirlar.minY)) \(Int(sinirlar.width))x\(Int(sinirlar.height))\t\(ad)")
+    }
     exit(0)
 }
 

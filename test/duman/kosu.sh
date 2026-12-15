@@ -150,6 +150,8 @@ ekran() {
     # örneği; erken görüntü eksik çizilmişse çizimin gecikmesi mi, takılma mı ayrılır.
     if [[ -n ${EKRAN_GEC:-} ]]; then
         sample "$PID" 1 -file "$GUNLUK/ekran-$1-sample.txt" >/dev/null 2>&1 || true
+        [[ -n $PENCERE ]] && "$PENCERE" --liste >"$GUNLUK/ekran-$1-pencereler.txt" 2>&1
+        screencapture -x "$EKRAN/$1-tum.png" 2>/dev/null || true
         sleep "$EKRAN_GEC"
         if [[ -n $wid ]] && screencapture -x -o -l"$wid" "$EKRAN/$1-gec.png" 2>/dev/null; then
             bilgi "ekran: $1-gec.png (+$EKRAN_GEC sn)"

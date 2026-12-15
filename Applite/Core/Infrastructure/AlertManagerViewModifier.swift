@@ -16,7 +16,8 @@ struct AlertModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(
-                manager.current?.title ?? "",
+                // No alert → an empty verbatim title (a "" literal would become a catalog key).
+                manager.current.map { Text($0.title) } ?? Text(verbatim: ""),
                 isPresented: $manager.isPresented,
                 // `presenting:` snapshots the content, so the dialog keeps its text while it
                 // animates away and the next queued alert can take `current` cleanly.

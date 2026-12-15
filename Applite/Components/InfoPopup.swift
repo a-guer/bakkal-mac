@@ -59,5 +59,5 @@ struct InfoPopup: View {
 }
 
 #Preview {
-    InfoPopup(text: "")
+    InfoPopup(text: "Uyarı")
 }

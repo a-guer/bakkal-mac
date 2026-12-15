@@ -9,7 +9,8 @@ Katalog için kurallar:
   - her girdide tr çevirisi var, state = translated, değeri boş değil (çoğul/aygıt
     biçimlerinde her dal);
   - extractionState = stale olan (koddan silinmiş) girdi yok;
-  - değerlerde ve anahtarlarda "Applite" yok (tek istisna Hakkında'daki lisans notu).
+  - değerlerde ve anahtarlarda "Applite" yok (istisnalar: Hakkında'daki lisans notu ve
+    Info.plist telif satırı).
 
 --xcloc verilirse (`xcodebuild -exportLocalizations -exportLanguage tr` çıktısı):
   - Localized Contents/tr.xliff'teki her trans-unit'in boş olmayan bir <target>'ı var;
@@ -24,13 +25,15 @@ import pathlib
 import sys
 import xml.etree.ElementTree as ET
 
-# Hakkında'daki yukarı akış notu: "Applite" adının arayüzde geçebileceği tek yer.
+# "Applite" adının geçebileceği iki yer: Hakkında'daki yukarı akış notu ve Info.plist'teki
+# telif satırı (NSHumanReadableCopyright, xliff'te Applite-InfoPlist.strings).
 LISANS_NOTU = "Applite (Milán Várady, MIT) üzerine kurulmuştur."
+TELIF = "© 2026 Keceli; Applite © Milán Várady"
 YASAK = "Applite"
 
 
 def yasak_var(metin):
-    return YASAK in metin.replace(LISANS_NOTU, "")
+    return YASAK in metin.replace(LISANS_NOTU, "").replace(TELIF, "")
 
 
 def birimler(dugum, yol=""):

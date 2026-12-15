@@ -14,7 +14,7 @@ jobs:
     # sıkıntısında: iş "The job was not acquired by Runner of type hosted even after
     # multiple attempts" ile düşüyordu. Derleme her durumda universal'dır.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
@@ -127,7 +127,7 @@ jobs:
       # mağaza ulaşılamıyor; ekran görüntüleri yapi/ekran altında.
       - name: Duman testi
         if: ${{ !cancelled() }}
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: |
           app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"

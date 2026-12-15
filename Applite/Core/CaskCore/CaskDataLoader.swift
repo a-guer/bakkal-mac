@@ -146,7 +146,10 @@ final class CaskDataLoader {
                 shellOutput += line + "\n"
             }
         } catch {
-            logger.error("Failed to load tap cask info: \(error)")
+            logger.error("Failed to load tap cask info: \(error). Output: \(shellOutput.suffix(800), privacy: .public)")
+            for satir in shellOutput.split(whereSeparator: \.isNewline).suffix(20) {
+                DenemeModu.tani("katalog-hata: \(satir)")
+            }
             return nil
         }
 

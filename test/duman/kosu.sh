@@ -74,7 +74,8 @@ teshis() {
     local ad=$1
     [[ -n $PID ]] || return 0
     bilgi "teşhis: $ad (pid $PID)"
-    ps -o pid,stat,etime,command -p "$PID" | sed 's/^/      /'
+    echo "      --- süreç ağacı"
+    ps -o pid,ppid,stat,etime,command -p "$(torunlar "$PID" | paste -sd, -)" | cut -c1-220 | sed 's/^/      /'
     lsappinfo info "$(lsappinfo find pid="$PID" 2>/dev/null)" 2>&1 | head -20 | sed 's/^/      /'
     sample "$PID" 3 -file "$GUNLUK/$ad-sample.txt" >/dev/null 2>&1 &&
         { echo "      --- sample (ana iş parçacığı, ilk 70 satır)"; grep -A70 '^Call graph' "$GUNLUK/$ad-sample.txt" | head -70 | sed 's/^/      /'; }
@@ -106,6 +107,16 @@ kapat() {
 }
 
 tani_goster() { sed 's/^/      | /' "$LOG"; }
+
+# bekle_dogrula <saniye> <ERE> <açıklama>: bekler; gelmezse kırmızı ve teşhis (alt süreçler, sample).
+bekle_dogrula() {
+    if bekle_satir "$1" "$2"; then
+        iyi "$3"
+    else
+        kotu "$3 ($1 sn içinde gelmedi)"
+        teshis "$(basename "$LOG" .log)-asili"
+    fi
+}
 
 PENCERE="$GUNLUK/pencere"
 swiftc -O "$BURASI/pencere.swift" -o "$PENCERE" 2>"$GUNLUK/pencere-derleme.txt" ||
@@ -240,7 +251,7 @@ hata=0   # yoklamada ilk yolun başarısızlığı senaryoları kırmızı yapma
 
 baslik "1. Tap tanımlı değil"
 ac s1-tanimli-degil
-if bekle_satir 60 '^yukleme-bitti'; then iyi "yükleme bitti"; else kotu "yükleme bitmedi (90 sn)"; fi
+bekle_dogrula 60 '^yukleme-bitti' "yükleme bitti"
 ekran tanimli-degil
 kapat
 tani_goster
@@ -252,7 +263,7 @@ dogrula "tazeleme denenmedi" bash -c "! grep -q '^tazele:' '$LOG'"
 
 baslik "2. Homebrew yok (BAKKAL_BREW_ADAYLARI=/yok)"
 ac s2-brew-yok BAKKAL_BREW_ADAYLARI=/yok
-if bekle_satir 60 '^brew: yok'; then iyi "brew: yok"; else kotu "brew: yok satırı gelmedi"; fi
+bekle_dogrula 60 '^brew: yok' "brew: yok"
 ekran brew-yok
 kapat
 tani_goster
@@ -264,8 +275,33 @@ baslik "3. Mağaza: brew tap $TAP <fikstür>"
 brew tap "$TAP" "$REMOTE"
 brew tap-info --json "$TAP" | grep -E '"(remote|trusted)"' | sed 's/^/    /'
 
+# Katalog betiği uygulamanın dışında: olağan ortamda ve Bakkal'ın ortamında (env -i, Shell.swift),
+# stderr'i açık kopyasıyla. Yalnız teşhis; doğrulama uygulamanın tanısından.
+BETIK="$APP/Contents/Resources/brew-tap-cask-info.rb"
+BREW=$(command -v brew)
+sed '/\$stderr.reopen/d' "$BETIK" >"$FIKSTUR/betik-stderr-acik.rb"
+katalog_betigi() { # <ad> <komut...>
+    local ad=$1 kod
+    shift
+    "$@" >"$GUNLUK/katalog-betigi-$ad.txt" 2>&1
+    kod=$?
+    bilgi "katalog betiği ($ad): çıkış $kod, $(wc -c <"$GUNLUK/katalog-betigi-$ad.txt" | tr -d ' ') bayt"
+    tail -12 "$GUNLUK/katalog-betigi-$ad.txt" | cut -c1-200 | sed 's/^/      /'
+}
+bakkal_ortami() {
+    env -i HOME="$HOME" TERM=xterm-256color SUDO_ASKPASS="$APP/Contents/Resources/askpass.js" \
+        HOMEBREW_NO_ASK=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_AUTO_UPDATE=1 \
+        HOMEBREW_NO_ANALYTICS=1 GIT_TERMINAL_PROMPT=0 HOMEBREW_CURL_PATH=/usr/bin/curl "$@"
+}
+katalog_betigi olagan "$BREW" ruby "$BETIK"
+katalog_betigi bakkal-ortami bakkal_ortami "$BREW" ruby "$BETIK"
+katalog_betigi stderr-acik bakkal_ortami "$BREW" ruby "$FIKSTUR/betik-stderr-acik.rb"
+SECONDS=0
+bakkal_ortami "$BREW" list --cask --full-name >"$GUNLUK/brew-list.txt" 2>&1
+bilgi "brew list --cask --full-name (Bakkal ortamı): çıkış $?, $SECONDS sn, $(wc -l <"$GUNLUK/brew-list.txt" | tr -d ' ') satır"
+
 ac s3a-magaza-guvensiz BAKKAL_SAYFA=magaza
-if bekle_satir 120 '^yukleme-bitti'; then iyi "yükleme bitti"; else kotu "yükleme bitmedi"; fi
+bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
 ekran magaza-guvensiz
 kapat
 tani_goster
@@ -275,7 +311,7 @@ dogrula "katalog tam olarak $TAM (güvensiz)" test "$(katalog)" = "katalog: $TAM
 brew trust --tap "$TAP"
 ac s3b-magaza BAKKAL_SAYFA=magaza
 ag_baslat s3b
-if bekle_satir 120 '^yukleme-bitti'; then iyi "yükleme bitti"; else kotu "yükleme bitmedi"; fi
+bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
 ekran magaza
 kapat
 ag_bitir
@@ -290,7 +326,7 @@ dogrula "tazeleme koştu (değişiklik yok)" grep -q '^tazele: degismedi' "$LOG"
 baslik "4. Kur (BAKKAL_EYLEM=kur:ornek)"
 ac s4-kur BAKKAL_SAYFA=yuklu BAKKAL_EYLEM=kur:ornek
 ag_baslat s4
-if bekle_satir 300 '^eylem-bitti:'; then iyi "eylem bitti"; else kotu "eylem bitmedi (300 sn)"; fi
+bekle_dogrula 300 '^eylem-bitti:' "eylem bitti"
 EKRAN_BEKLE=3 ekran yuklu
 kapat
 ag_bitir
@@ -310,7 +346,7 @@ dogrula "yerel tap hâlâ 1.0'da (brew update yapılmadı)" test "$(git -C "$TAP
 
 ac s5a-guncellemeler BAKKAL_SAYFA=guncellemeler
 ag_baslat s5a
-if bekle_satir 120 '^yukleme-bitti'; then iyi "yükleme bitti"; else kotu "yükleme bitmedi"; fi
+bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
 ekran guncellemeler
 kapat
 ag_bitir
@@ -324,7 +360,7 @@ dogrula "eski listesinde başka bir şey yok" test "$(grep '^eski: ' "$LOG" | so
 
 ac s5b-guncelle BAKKAL_SAYFA=guncellemeler BAKKAL_EYLEM=guncelle:ornek
 ag_baslat s5b
-if bekle_satir 300 '^eylem-bitti:'; then iyi "eylem bitti"; else kotu "eylem bitmedi (300 sn)"; fi
+bekle_dogrula 300 '^eylem-bitti:' "eylem bitti"
 EKRAN_BEKLE=3 ekran guncellendi
 kapat
 ag_bitir
@@ -373,7 +409,7 @@ if bekle_satir 15 '^katalog: '; then
 else
     kotu "katalog 15 sn içinde gelmedi"
 fi
-if bekle_satir 60 '^yukleme-bitti'; then iyi "yükleme bitti ($(($(date +%s) - t0)) sn)"; else kotu "yükleme bitmedi"; fi
+bekle_dogrula 60 '^yukleme-bitti' "yükleme bitti"
 ekran ulasilamadi
 kapat
 tani_goster
@@ -384,7 +420,7 @@ dogrula "katalog yerel kopyadan: $TAM" test "$(katalog)" = "katalog: $TAM"
 
 baslik "8. Kaldır (BAKKAL_EYLEM=kaldir:ornek, sunucu kapalıyken)"
 ac s8-kaldir BAKKAL_SAYFA=yuklu BAKKAL_EYLEM=kaldir:ornek
-if bekle_satir 180 '^eylem-bitti:'; then iyi "eylem bitti"; else kotu "eylem bitmedi (180 sn)"; fi
+bekle_dogrula 180 '^eylem-bitti:' "eylem bitti"
 EKRAN_BEKLE=3 ekran kaldirildi
 kapat
 tani_goster

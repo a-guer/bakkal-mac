@@ -20,10 +20,11 @@ struct BakkalKartiView: View {
 
                 Text("Bu uygulama · \(gorunenSurum(Bundle.main.version))")
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    // Same two-line slot as the store cards, so the titles share a baseline.
+                    .lineLimit(2, reservesSpace: true)
             }
 
-            Spacer()
+            Spacer(minLength: 0)
         }
         .frame(width: AppView.dimensions.width, height: AppView.dimensions.height)
     }

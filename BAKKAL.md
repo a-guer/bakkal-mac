@@ -25,6 +25,28 @@ Aynı klasör iki yerde derlenir:
 - Kök dizindeki `Package.swift` onu `BakkalCekirdek` modülü olarak derler.
   Testleri `Tests/BakkalCekirdekTests/` altındadır.
 
+## Kimlik, simge, dil
+
+- Ad `Bakkal` (`Bakkal.app`, çalıştırılabilir `Bakkal`), bundle kimliği
+  `com.kecelikelam.bakkal`. Xcode hedefi ve şeması `Applite` adını korur; ürün adı
+  pbxproj'daki `PRODUCT_NAME = Bakkal` ayarından gelir.
+- Sürüm: `MARKETING_VERSION = 1.4.2.1`, `CURRENT_PROJECT_VERSION = 1`; Hakkında'da
+  `1.4.2-bakkal.1` yazar.
+- Veri: `~/Library/Application Support/Bakkal/` (`VeriYolu`, çekirdekte testli): GRDB
+  kataloğu `casks.sqlite` ve parola penceresinin simgesi `prompt-icon.png`. Tercihler
+  bundle kimliğinden ayrılır. Applite ile yan yana çalışır, onun dosyalarına dokunmaz.
+- Simge: Android Bakkal'ın çizimi (yeşil zemin, çizgili tenteli dükkân).
+  `python3 -I betikler/simge-uret.py [--onizleme <dizin>]` Icon Composer biçiminde
+  `Applite/AppIcon.icon`'u yazar: düz `#1F5C44` zemin dolgusu ve şeffaf dükkân katmanı
+  (`Assets/dukkan.png`). macOS 26 simgeyi kendisi biçimlendirir; eski sürümler için Xcode
+  `AppIcon.icns` üretir. CI derlenen simgeyi `bakkal-kimlik` artifact'ına koyar.
+- Dil: yalnız Türkçe. Geliştirme bölgesi `tr`, `Localizable.xcstrings`
+  `sourceLanguage = tr` ve tek dil `tr`; kod anahtarları Türkçe yazılır, her girdinin
+  `tr` değeri çevrili işaretlidir. `python3 -I betikler/ceviri-denetle.py` kataloğu
+  yerelde denetler; CI ayrıca `xcodebuild -exportLocalizations -exportLanguage tr` ile
+  Xcode'un koddan çıkardığı dizeleri alır ve hedefsiz ya da katalogda olmayan dize
+  bırakmaz.
+
 ## Yerel Swift (Linux, sudo'suz)
 
 Testler Mac olmadan, Linux'ta da koşar. Araç zinciri
@@ -82,7 +104,16 @@ Adımları şunlardır:
    x86_64'ün ikisi de bulunmazsa adım kırmızı olur.
 8. `.app` içinde `Sparkle.framework` yoktur; ikilide ve paket dosyalarında
    `formulae.brew.sh` ile `jsdelivr` geçmez.
-9. Zipli `.app`, `bakkal-app` adlı artifact olarak yüklenir.
+9. Kimlik: `Bakkal.app`, bundle kimliği, sürüm, `CFBundleDevelopmentRegion = tr`,
+   `.lproj` olarak yalnız `tr.lproj`, imzada `get-task-allow` yok; derlenen simge
+   `yapi/simge` altına çıkarılır.
+10. Zipli `.app`, `bakkal-app` adlı artifact olarak yüklenir.
+11. Duman testi (`test/duman/kosu.sh`).
+12. Çeviri: xliff dışa aktarımı ve `ceviri-denetle.py --xcloc`; simge ve xcloc
+    `bakkal-kimlik` artifact'ına gider.
+
+Swift kaynaklarında tırnak içinde `Applite` geçen dize kalmaz (tek istisna Hakkında'daki
+lisans notu); katalog da her itmede `ceviri-denetle.py` ile denetlenir.
 
 Kilit adımı kırmızı olsa da derleme ve derleme sonrası denetimler koşar; iş yine
 kırmızı biter.

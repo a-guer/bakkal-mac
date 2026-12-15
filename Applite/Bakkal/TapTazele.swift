@@ -109,11 +109,11 @@ enum TazelemeHatasi: String, Equatable, Sendable {
         case .yerelDegisiklik:
             "Mağazanın bu Mac'teki kopyası değiştirilmiş; yeni sürümler alınamadı."
         case .gitYok:
-            "Mağaza tazelenemedi: git bulunamadı (Komut Satırı Araçları kurulu değil)."
+            "Mağaza yenilenemedi: git bulunamadı (Komut Satırı Araçları kurulu değil)."
         case .izinsiz:
-            "Mağaza tanımı değiştiği için tazeleme yapılmadı."
+            "Mağaza tanımı değiştiği için yenileme yapılmadı."
         case .diger:
-            "Mağaza tazelenemedi; liste bu Mac'teki kopyadan gösteriliyor."
+            "Mağaza yenilenemedi; liste bu Mac'teki kopyadan gösteriliyor."
         }
     }
 }

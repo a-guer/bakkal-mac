@@ -21,20 +21,23 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $sekme) {
+            // Each tab is sized to its content (the window follows, `.contentSize`), so neither
+            // leaves a band of empty space under it.
             GeneralSettingsView()
+                .frame(width: 520, height: 270)
                 .tabItem {
                     Label("Genel", systemImage: "gearshape")
                 }
                 .tag(AyarSekmesi.genel.rawValue)
 
             HakkindaView()
+                .frame(width: 520, height: 318)
                 .tabItem {
                     Label("Hakkında", systemImage: "info.circle")
                 }
                 .tag(AyarSekmesi.hakkinda.rawValue)
         }
         .labelStyle(.titleAndIcon)
-        .frame(width: 520, height: 410)
         // Smoke test: which tab is on screen.
         .onAppear { taniSekme(sekme) }
         .onChange(of: sekme) { _, yeni in taniSekme(yeni) }

@@ -32,8 +32,8 @@ struct UpdateView: View {
         hepsiIstendi || caskManager.batchProgress?.isUpdate == true
     }
 
-    private var altBaslik: LocalizedStringKey {
-        casks.isEmpty ? "" : "\(casks.count) güncelleme"
+    private var altBaslik: Text {
+        casks.isEmpty ? Text(verbatim: "") : Text("\(casks.count) güncelleme")
     }
 
     var body: some View {

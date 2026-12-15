@@ -43,7 +43,10 @@ struct AppView: View {
 
     var body: some View {
         HStack {
+            // The name/description column is offered the card's width after the buttons (which
+            // keep their natural size), so descriptions don't wrap in a narrow column.
             IconAndDescriptionView(cask: cask)
+                .layoutPriority(1)
             IconsAndWarnings(cask: cask)
             actionsView
         }
@@ -104,7 +107,10 @@ struct AppView: View {
     /// right-click context menu. Items depend on whether the app is installed.
     @ViewBuilder
     private var optionsMenuContent: some View {
-        if cask.isInstalled {
+        if cask.isInstalled && kendisi {
+            // Bakkal's own card: it can't open or uninstall itself from inside itself.
+            getInfoButton
+        } else if cask.isInstalled {
             getInfoButton
 
             Button {
@@ -136,6 +142,9 @@ struct AppView: View {
             getInfoButton
         }
     }
+
+    /// This card is Bakkal's own cask (`keceli/magaza/bakkal`).
+    private var kendisi: Bool { kendisiMi(cask.fullToken) }
 
     private var getInfoButton: some View {
         Button {
@@ -202,7 +211,14 @@ struct AppView: View {
     private var mainButtons: some View {
         switch role {
         case .installAndManage:
-            if cask.isInstalled {
+            if cask.isInstalled && kendisi {
+                // The running app: no "Aç" (it is already open), no uninstall from inside itself.
+                Label("Bu uygulama", systemImage: "checkmark.circle.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            } else if cask.isInstalled {
                 OpenButton(cask: cask)
             } else {
                 DownloadButton(cask: cask)

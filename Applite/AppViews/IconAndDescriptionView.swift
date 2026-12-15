@@ -17,7 +17,9 @@ struct IconAndDescriptionView: View {
             AppIconView(cask: cask)
                 .padding(.leading, 5)
 
-            // Name and description
+            // Name and description. The column takes the card's free width before the spacer, and
+            // the description always reserves two lines, so one-line and two-line cards share the
+            // same title baseline.
             VStack(alignment: .leading, spacing: 1) {
                 Button {
                     // Cmd+click is reserved for opening the homepage (handled
@@ -33,11 +35,12 @@ struct IconAndDescriptionView: View {
 
                 Text(cask.descriptionText)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
                     .help(cask.descriptionText)
             }
+            .layoutPriority(1)
 
-            Spacer()
+            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
         .simultaneousGesture(

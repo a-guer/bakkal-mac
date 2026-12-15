@@ -8,7 +8,7 @@
 import SwiftUI
 import ButtonKit
 
-/// Güncellemeler toolbar: "Denetle" (refresh the store and re-check, like ⌘R) and
+/// Güncellemeler toolbar: "Yenile" (refresh the store and re-check, like ⌘R) and
 /// "Hepsini güncelle".
 struct UpdateToolbar: ToolbarContent {
     @Environment(CaskManager.self) var caskManager
@@ -20,11 +20,11 @@ struct UpdateToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
-            AsyncButton("Denetle", systemImage: "arrow.clockwise") {
+            AsyncButton("Yenile", systemImage: "arrow.clockwise") {
                 _ = await caskManager.loadData()
             }
             .labelStyle(.titleAndIcon)
-            .help("Mağazayı tazeleyip güncellemeleri yeniden denetle (⌘R)")
+            .help("Mağazayı yenile (⌘R)")
 
             if !casks.isEmpty {
                 Button(action: hepsiniGuncelle) {

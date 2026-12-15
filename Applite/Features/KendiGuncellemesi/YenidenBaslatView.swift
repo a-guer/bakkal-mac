@@ -5,17 +5,17 @@
 
 import SwiftUI
 
-/// Bakkal updated its own cask (`kendisiMi`, also through "Hepsini güncelle"): the bundle on disk
-/// is the new version, this process is still the old one. The bar offers the restart, which opens
-/// the new copy as a new instance (`open -n`) and quits this one — only once no brew operation is
-/// running, so nothing is left half done.
+/// Bakkal installed, updated or reinstalled its own cask (`kendisiMi`, also through "Hepsini
+/// güncelle"): the bundle on disk is the new copy, this process is still the old one. The bar says
+/// so once — "Bakkal güncellendi" — and its button restarts: this process quits and the new copy
+/// opens after it has exited. Only once the brew queue is idle, so nothing is left half done.
 struct YenidenBaslatView: View {
     @Environment(CaskManager.self) private var caskManager
 
-    private var mesaj: LocalizedStringKey {
+    private var aciklama: LocalizedStringKey {
         caskManager.gorevSuruyor
-            ? "Bakkal'ın yeni sürümü yüklendi. Süren görevler bitince yeniden başlatabilirsiniz."
-            : "Bakkal'ın yeni sürümü yüklendi."
+            ? "Süren işler bitince yeniden başlatabilirsiniz."
+            : "Yeni sürüm, yeniden başlatınca açılır."
     }
 
     var body: some View {
@@ -25,19 +25,26 @@ struct YenidenBaslatView: View {
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.tint)
 
-            Text(mesaj)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Bakkal güncellendi")
+                    .font(.callout.weight(.semibold))
+                Text(aciklama)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
 
             Spacer(minLength: 12)
 
             Button {
                 Task { await caskManager.yenidenBaslat() }
             } label: {
-                Label("Bakkal güncellendi — yeniden başlat", systemImage: "arrow.clockwise")
+                Label("Yeniden başlat", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.borderedProminent)
             .disabled(caskManager.gorevSuruyor)
+            .help(caskManager.gorevSuruyor
+                  ? "Süren işler bitince etkinleşir"
+                  : "Bakkal kapanır ve yeni sürüm açılır")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 11)

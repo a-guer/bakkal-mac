@@ -107,8 +107,17 @@ final class CaskManager {
     var batchProgress: BatchProgress? { brewService.batchProgress }
     /// Bakkal's own cask was updated in this session (see `YenidenBaslatView`).
     var kendiGuncellendi: Bool { brewService.kendiGuncellendi }
-    /// Any brew operation still running (the restart waits for them).
-    var gorevSuruyor: Bool { activeTasks.contains { $0.viewModel.progressState.isActive } }
+    /// Brew work in flight: anything queued or running on the brew queue (installs, updates,
+    /// store refresh, trust, installed/outdated checks), a load in progress (its `tap-info` read
+    /// runs outside the queue), or an active task card. The restart waits for all of it.
+    var gorevSuruyor: Bool {
+        brewService.kuyruktakiIs > 0
+            || yuklemeSayisi > 0
+            || activeTasks.contains { $0.viewModel.progressState.isActive }
+    }
+
+    /// `loadAll` passes in progress (launch, ⌘R, retry, after trust).
+    private var yuklemeSayisi = 0
 
     /// One-shot navigation request from deep views (e.g. the "See Active Tasks" button on a
     /// batched app card) to the `ContentView`, which applies it to its sidebar selection and
@@ -267,6 +276,8 @@ final class CaskManager {
     /// timeout, and neither the list nor the installed/outdated state may wait for it.
     @discardableResult
     private func loadAll(forceSync: Bool, surfacingErrorsIn surface: AlertManager) async -> Bool {
+        yuklemeSayisi += 1
+        defer { yuklemeSayisi -= 1 }
         switch await MagazaIzni.tapOku() {
         case .okundu(let durum):
             tapDurumu = durum
@@ -378,9 +389,11 @@ final class CaskManager {
 
     // MARK: - Self update
 
-    /// "Bakkal güncellendi — yeniden başlat": opens the updated bundle as a new instance
-    /// (`open -n`) and quits this one. Only when no brew operation is running, so the old process
-    /// never leaves one half done. Returns `false` (and alerts) if the new copy couldn't be opened.
+    /// "Yeniden başlat" (`YenidenBaslatView`): quits this process and opens the new copy once it
+    /// has fully exited. Only when the brew queue is idle (`gorevSuruyor`), so the old process
+    /// never leaves brew work half done. A detached `sh` (`YenidenBaslatma.komut`) waits for this
+    /// pid to disappear, then `open -n`s the bundle — the new copy never overlaps the old one.
+    /// Returns `false` (and alerts) if the helper couldn't be started.
     @discardableResult
     func yenidenBaslat() async -> Bool {
         guard !gorevSuruyor else { return false }
@@ -388,10 +401,18 @@ final class CaskManager {
         let kurulu = await Task.detached(priority: .userInitiated) {
             InstalledAppLocator.appURL(token: "bakkal", displayName: "Bakkal")
         }.value
+        guard !gorevSuruyor else { return false }
         let hedef = kurulu ?? Bundle.main.bundleURL
+        let komut = YenidenBaslatma.komut(pid: ProcessInfo.processInfo.processIdentifier,
+                                          uygulama: hedef.path(percentEncoded: false))
+        let yardimci = Process()
+        yardimci.executableURL = URL(fileURLWithPath: komut.yol)
+        yardimci.arguments = komut.argumanlar
+        yardimci.standardInput = FileHandle.nullDevice
+        yardimci.standardOutput = FileHandle.nullDevice
+        yardimci.standardError = FileHandle.nullDevice
         do {
-            try await Shell.run(URL(fileURLWithPath: "/usr/bin/open"), ["-n", hedef.path(percentEncoded: false)],
-                                timeout: .seconds(15))
+            try yardimci.run()
         } catch {
             Self.logger.error("Restart failed: \(error.localizedDescription)")
             alert.show(title: "Bakkal yeniden başlatılamadı",

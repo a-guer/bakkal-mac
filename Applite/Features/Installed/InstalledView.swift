@@ -25,6 +25,11 @@ struct InstalledView: View {
         }
     }
 
+    /// Store apps installed besides Bakkal (whose own card always leads the list).
+    private var altBaslik: Text {
+        digerleri.isEmpty ? Text(verbatim: "") : Text("\(digerleri.count) uygulama")
+    }
+
     var body: some View {
         let liste = suzulmus
         Group {
@@ -49,6 +54,7 @@ struct InstalledView: View {
             }
         }
         .navigationTitle("Yüklü")
+        .navigationSubtitle(altBaslik)
         .searchable(text: $aranan, placement: .toolbar, prompt: "Yüklülerde ara")
     }
 }

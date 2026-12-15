@@ -26,8 +26,8 @@ struct TapView: View {
         }
     }
 
-    private var altBaslik: LocalizedStringKey {
-        caskManager.katalogYuklendi && !casks.isEmpty ? "\(casks.count) uygulama" : ""
+    private var altBaslik: Text {
+        caskManager.katalogYuklendi && !casks.isEmpty ? Text("\(casks.count) uygulama") : Text(verbatim: "")
     }
 
     var body: some View {

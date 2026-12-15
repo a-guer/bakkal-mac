@@ -49,10 +49,15 @@ final class BrewService {
     /// a single recovery pass.
     var recoverBrew: (@MainActor () async -> Bool)?
 
-    /// Bakkal's own cask (`kendisiMi`) was updated or reinstalled in this session: the bundle on
-    /// disk is the new version while this process still runs the old one. `YenidenBaslatView`
-    /// offers the restart.
+    /// Bakkal's own cask (`kendisiMi`) was installed, updated or reinstalled in this session: the
+    /// bundle on disk is the new copy while this process still runs the old one.
+    /// `YenidenBaslatView` offers the restart.
     private(set) var kendiGuncellendi = false
+
+    /// Operations queued or running on the serial brew queue: cask ops, batches and everything
+    /// sent through `runSerialized` (store refresh, trust, installed/outdated checks). The restart
+    /// waits for zero, so the old process never leaves brew work half done.
+    private(set) var kuyruktakiIs = 0
 
     /// Progress of an in-flight bulk operation, or `nil` when none. Drives an aggregate
     /// "Installing X of N…" header (see `ActiveTasksView`).
@@ -132,6 +137,10 @@ final class BrewService {
 
                 return
             }
+
+            // Installed over the running Bakkal (e.g. it was opened from the disk image): the new copy
+            // needs a restart too. Before the success pause, like update.
+            if kendisiMi(vm.fullToken) { self.kendiGuncellendi = true }
 
             await self.showSuccess(
                 for: vm,
@@ -354,6 +363,7 @@ final class BrewService {
 
         let previous = queueTail
         let operationID = UUID()
+        kuyruktakiIs += 1
         let task = Task {
             await previous?.value
 
@@ -364,6 +374,7 @@ final class BrewService {
                 self.activeTasks.removeAll {
                     $0.operationID == operationID && !$0.viewModel.progressState.isFailed
                 }
+                self.kuyruktakiIs -= 1
             }
 
             // Cancelled while still queued — reset and skip cleanly.
@@ -414,7 +425,9 @@ final class BrewService {
     /// taken after every completed op, so it can never revert one.
     func runSerialized<T: Sendable>(_ operation: @escaping @MainActor () async throws -> T) async throws -> T {
         let previous = queueTail
+        kuyruktakiIs += 1
         let opTask = Task { @MainActor () async throws -> T in
+            defer { self.kuyruktakiIs -= 1 }
             await previous?.value
             return try await operation()
         }
@@ -453,12 +466,14 @@ final class BrewService {
         let previous = queueTail
         let handle = BatchHandle()
         let operationID = UUID()
+        kuyruktakiIs += 1
         let task = Task {
             await previous?.value
 
             // Now running — publish this batch so the Active Tasks "Stop" can cancel just it.
             self.runningBatch = handle
             defer {
+                self.kuyruktakiIs -= 1
                 // Keep failed casks in the task list until dismissed; remove the rest. Scope to this
                 // batch's rows so it can't evict a separate op's row for a shared cask (P2-10).
                 self.activeTasks.removeAll {
@@ -687,7 +702,7 @@ final class BrewService {
             if ok {
                 vm.progressState = .idle
                 succeeded += 1
-                if kind == .update, kendisiMi(vm.fullToken) { kendiGuncellendi = true }
+                if kendisiMi(vm.fullToken) { kendiGuncellendi = true }
             } else {
                 if case .failed = vm.progressState {
                     // keep the per-cask error already parsed onto the card

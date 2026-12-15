@@ -172,6 +172,49 @@ baska_dokunulmamis() { [[ $(baska_izi) == "$BASKA_IZI" ]]; }
 surum() { brew list --cask --versions "$TAM" 2>/dev/null | awk '{ print $2 }'; }
 katalog() { grep '^katalog: ' "$LOG" | sort -u; }
 
+# --- Simge servisi --------------------------------------------------------------------------
+# İlk koşu (49439840594): uygulama ilk pencere düzeninde `NSApplication.applicationIconImage` →
+# `ISIconManager` içinde, iconservices'e eşzamanlı XPC'de sonsuza dek bekledi (sample). Koşucunun
+# simge servisi yanıt vermiyorsa yeniden başlatılır (launchd hemen yeniden açar).
+
+ikon_yokla() { # <saniye> [.app]: simge servisi yanıt veriyor mu
+    [[ -n $PENCERE ]] || return 0
+    "$PENCERE" --ikon "${2:-/System/Applications/Calculator.app}" >"$GUNLUK/ikon-yoklama.txt" 2>&1 &
+    local p=$! i
+    for ((i = 0; i < $1 * 4; i++)); do
+        if ! kill -0 "$p" 2>/dev/null; then wait "$p"; return $?; fi
+        sleep 0.25
+    done
+    kill -9 "$p" 2>/dev/null
+    wait "$p" 2>/dev/null
+    return 1
+}
+baslik "Simge servisi"
+pgrep -lf iconservices | sed 's/^/    /'
+if ikon_yokla 15; then
+    iyi "simge servisi yanıt veriyor: $(cat "$GUNLUK/ikon-yoklama.txt")"
+else
+    bilgi "simge servisi 15 sn'de yanıt vermedi; yeniden başlatılıyor"
+    log show --last 10m --style compact --predicate 'process BEGINSWITH "iconservices"' \
+        >"$GUNLUK/iconservices-log.txt" 2>&1 || true
+    tail -15 "$GUNLUK/iconservices-log.txt" | sed 's/^/      /'
+    sudo -n killall -9 iconservicesd iconservicesagent 2>&1 | sed 's/^/      /'
+    killall -9 iconservicesagent 2>/dev/null
+    sleep 3
+    pgrep -lf iconservices | sed 's/^/    /'
+    if ikon_yokla 30; then
+        iyi "yeniden başlatmadan sonra simge servisi yanıt veriyor: $(cat "$GUNLUK/ikon-yoklama.txt")"
+    else
+        kotu "simge servisi yeniden başlatmadan sonra da yanıt vermiyor"
+    fi
+fi
+
+if ikon_yokla 20 "$APP"; then
+    iyi "uygulamanın kendi simgesi alınabiliyor: $(cat "$GUNLUK/ikon-yoklama.txt")"
+else
+    kotu "uygulamanın kendi simgesi 20 sn'de alınamadı ($APP)"
+fi
+
 # --- 0. Açılış yoklaması --------------------------------------------------------------------
 # Uygulama koşucuda gerçekten pencere açıyor mu, hangi yolla? Açmıyorsa teşhis dökülür ve
 # senaryolar boşuna beklenmez.

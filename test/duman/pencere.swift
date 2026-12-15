@@ -1,8 +1,19 @@
-// Duman testi: bir sürecin ekrandaki en büyük olağan (katman 0) penceresinin numarası,
-// `screencapture -l<numara>` için. Pencere yoksa çıkış 1.
-// Kullanım: pencere <pid>
+// Duman testi yardımcısı.
+//   pencere <pid>   sürecin ekrandaki en büyük olağan (katman 0) penceresinin numarası
+//                   (`screencapture -l<numara>` için); pencere yoksa çıkış 1.
+//   pencere --ikon [yol]  simge servisini yoklar: bir .app simgesi (varsayılan Hesap Makinesi)
+//                   ister ve boyutunu yazar. Simge servisi
+//                   (iconservicesd) yanıt vermezse asılı kalır; çağıran zaman aşımı koyar.
+import AppKit
 import CoreGraphics
 import Foundation
+
+if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--ikon" {
+    let yol = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "/System/Applications/Calculator.app"
+    let simge = NSWorkspace.shared.icon(forFile: yol)
+    print("simge: \(Int(simge.size.width))x\(Int(simge.size.height)), \(simge.representations.count) temsil")
+    exit(0)
+}
 
 guard CommandLine.arguments.count == 2, let pid = Int(CommandLine.arguments[1]) else {
     FileHandle.standardError.write(Data("kullanım: pencere <pid>\n".utf8))

@@ -12,6 +12,9 @@ import Foundation
 /// - `BAKKAL_EYLEM`: `kur|guncelle|kaldir|bilgi:<token>` ya da `guven`; ilk yüklemeden sonra bir
 ///   kez, düğmelerle aynı yoldan yapılır. `keceli/magaza/<token>` `keceliMi`'den geçmezse yok sayılır.
 /// - `BAKKAL_BREW_ADAYLARI`: iki nokta ile ayrık brew yolları; verilirse yalnız bunlar denenir.
+/// - `BAKKAL_YENIDEN_BASLAT=<saniye>` (0…120): eylem Bakkal'ın kendi cask'ını güncellediyse
+///   (yeniden başlatma çubuğu göründüyse) o kadar bekler, sonra "Yeniden başlat" düğmesinin yolunu
+///   çalıştırır. Bekleme, çubuğun ekran görüntüsü için.
 struct DenemeAyari: Equatable {
     let sayfa: String?
     let eylem: String?
@@ -19,11 +22,15 @@ struct DenemeAyari: Equatable {
     let brewAdaylari: [String]?
     /// İşaret dosyası vardı: `BAKKAL_EYLEM` ve `BAKKAL_BREW_ADAYLARI` dinlendi.
     let kancalarAcik: Bool
+    /// `BAKKAL_YENIDEN_BASLAT`: kendi güncellemesinden sonra yeniden başlatmadan önceki bekleme.
+    var yenidenBaslatGecikmesi: Int? = nil
 
     static let sayfalar = ["magaza", "yuklu", "guncellemeler", "gorevler", "ayarlar", "hakkinda"]
     static let eylemTurleri = ["kur", "guncelle", "kaldir", "bilgi"]
     /// Adsız eylem: mağazaya güven (`BrewKomutu.guven()`), "Mağazaya güven" düğmesinin yolu.
     static let guvenEylemiAdi = "guven"
+    /// `BAKKAL_YENIDEN_BASLAT`'ın üst sınırı (saniye).
+    static let enUzunYenidenBaslatGecikmesi = 120
 
     /// Kancaların izni: root sahipli, başkasınca yazılamayan düzenli dosya. Kullanıcı dizini ve
     /// Homebrew öneki dışındadır (`/usr/local` Intel'de kullanıcıya yazılabilir).
@@ -39,13 +46,23 @@ struct DenemeAyari: Equatable {
                 $0.split(separator: ":", omittingEmptySubsequences: true).map(String.init)
             }
             : nil
+        let gecikme = kancaIzni ? env["BAKKAL_YENIDEN_BASLAT"].flatMap(saniye) : nil
         return DenemeAyari(sayfa: sayfa, eylem: eylem, tani: env["BAKKAL_TANI"] == "1",
-                           brewAdaylari: adaylar, kancalarAcik: kancaIzni)
+                           brewAdaylari: adaylar, kancalarAcik: kancaIzni,
+                           yenidenBaslatGecikmesi: gecikme)
+    }
+
+    /// Yalnız rakamlardan oluşan 0…`enUzunYenidenBaslatGecikmesi` saniye; başka her şey `nil`.
+    private static func saniye(_ deger: String) -> Int? {
+        guard !deger.isEmpty, deger.count <= 3, deger.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let n = Int(deger), n <= enUzunYenidenBaslatGecikmesi
+        else { return nil }
+        return n
     }
 
     /// Herhangi bir deneme ayarı verildi mi.
     var etkin: Bool {
-        sayfa != nil || eylem != nil || tani || brewAdaylari != nil
+        sayfa != nil || eylem != nil || tani || brewAdaylari != nil || yenidenBaslatGecikmesi != nil
     }
 
     /// `BAKKAL_EYLEM=guven`.

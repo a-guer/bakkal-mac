@@ -124,6 +124,36 @@ struct DenemeTests {
         #expect(DenemeAyari.ortamdan(["BAKKAL_EYLEM": "guven"], kancaIzni: false).eylem == nil)
     }
 
+    // MARK: - Kendini güncelleme sonrası yeniden başlatma (cask uçtan uca)
+
+    @Test("BAKKAL_YENIDEN_BASLAT: 0…120 saniye bekleme", arguments: [
+        ("0", 0), ("8", 8), ("120", 120),
+    ])
+    func yenidenBaslat(deger: String, beklenen: Int) {
+        let ayar = DenemeAyari.ortamdan(["BAKKAL_YENIDEN_BASLAT": deger], kancaIzni: true)
+        #expect(ayar.yenidenBaslatGecikmesi == beklenen)
+        #expect(ayar.etkin)
+    }
+
+    @Test("BAKKAL_YENIDEN_BASLAT: geçersiz değer yok sayılır", arguments: [
+        "", "x", "-1", "121", "3.5", " 8", "8s",
+    ])
+    func yenidenBaslatGecersiz(deger: String) {
+        #expect(DenemeAyari.ortamdan(["BAKKAL_YENIDEN_BASLAT": deger], kancaIzni: true).yenidenBaslatGecikmesi == nil)
+    }
+
+    @Test("BAKKAL_YENIDEN_BASLAT: işaretsiz yok sayılır (davranışı değiştiren kanca)")
+    func yenidenBaslatIsaretsiz() {
+        let ayar = DenemeAyari.ortamdan(["BAKKAL_YENIDEN_BASLAT": "8"], kancaIzni: false)
+        #expect(ayar.yenidenBaslatGecikmesi == nil)
+        #expect(!ayar.etkin)
+    }
+
+    @Test("BAKKAL_YENIDEN_BASLAT verilmezse nil")
+    func yenidenBaslatYok() {
+        #expect(DenemeAyari.ortamdan(["BAKKAL_EYLEM": "guncelle:bakkal"], kancaIzni: true).yenidenBaslatGecikmesi == nil)
+    }
+
     @Test("işaret: root sahipli, başkasınca yazılamayan düzenli dosya, root sahipli dizinde")
     func isaretGecerli() {
         let dosya = DosyaOzelligi(sahip: 0, izinler: 0o644, tur: .dosya)

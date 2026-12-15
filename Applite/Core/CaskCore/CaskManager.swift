@@ -234,6 +234,7 @@ final class CaskManager {
 
         await loadAll(forceSync: false, surfacingErrorsIn: alert)
         await denemeEyleminiYap()
+        await denemeYenidenBaslat()
     }
 
     /// Explicit reload used by the ⌘R menu action and the load-failure alert's retry. If the
@@ -493,6 +494,29 @@ final class CaskManager {
             }
         }
         DenemeModu.tani("eylem-bitti: \(eylem) \(basarili ? "basarili" : "basarisiz")")
+    }
+
+    /// Smoke test (`BAKKAL_YENIDEN_BASLAT=<seconds>`; only with the root-owned marker): once the
+    /// action has updated Bakkal's own cask (the restart bar is up), waits the given seconds (for
+    /// the bar's screenshot) and for the brew queue to go idle, then takes the "Yeniden başlat"
+    /// button's path (`yenidenBaslat`).
+    private func denemeYenidenBaslat() async {
+        guard let gecikme = DenemeModu.ayar.yenidenBaslatGecikmesi else { return }
+        guard kendiGuncellendi else {
+            DenemeModu.tani("yeniden-baslat: gerekmedi")
+            return
+        }
+        try? await Task.sleep(for: .seconds(gecikme))
+        var bekleme = 0
+        while gorevSuruyor, bekleme < 600 {
+            try? await Task.sleep(for: .milliseconds(100))
+            bekleme += 1
+        }
+        DenemeModu.tani("yeniden-baslat: istendi pid=\(ProcessInfo.processInfo.processIdentifier)")
+        let basladi = await yenidenBaslat()
+        if !basladi {
+            DenemeModu.tani("yeniden-baslat: basarisiz gorev-suruyor=\(gorevSuruyor ? "evet" : "hayir")")
+        }
     }
 
     /// Stage 1: the Keceli catalog from the local tap (synced into the DB).

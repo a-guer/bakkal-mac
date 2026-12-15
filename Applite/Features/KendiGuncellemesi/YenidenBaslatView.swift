@@ -50,5 +50,6 @@ struct YenidenBaslatView: View {
         .padding(.vertical, 11)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
+        .onAppear { DenemeModu.tani("yeniden-baslat-cubugu: gorunur") }
     }
 }

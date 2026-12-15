@@ -64,7 +64,7 @@ struct CaskInfoWindowView: View {
                         infoRow("Neden", reason)
                     }
                     if let replacement = info.deprecation_replacement {
-                        infoRow("Yerine", replacement)
+                        infoRow("Yerine geçen", replacement)
                     }
                 } header: {
                     Label("Artık desteklenmiyor", systemImage: "exclamationmark.triangle.fill")
@@ -81,7 +81,7 @@ struct CaskInfoWindowView: View {
                         infoRow("Neden", reason)
                     }
                     if let replacement = info.disable_replacement {
-                        infoRow("Yerine", replacement)
+                        infoRow("Yerine geçen", replacement)
                     }
                 } header: {
                     Label("Devre dışı", systemImage: "xmark.octagon.fill")

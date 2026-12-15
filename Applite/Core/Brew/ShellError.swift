@@ -29,13 +29,13 @@ enum ShellError: LocalizedError {
             return String(localized: "Ev klasörü bulunamadı",
                           comment: "Shell error: the user's home folder couldn't be resolved")
         case .nonZeroExit(let command, let exitCode, let output):
-            return String(localized: "Komut başarısız oldu.\nKomut: \(command) (çıkış kodu: \(exitCode))\nÇıktı: \(output)",
+            return String(localized: "Komut başarısız oldu: \(command) (çıkış kodu: \(exitCode))\nÇıktı: \(output)",
                           comment: "Shell error: a command exited with an error (command, exit code, output)")
         case .timedOut(let command, let seconds):
             // Format the Duration first: interpolating one straight into a localized string yields
             // its debug description (and a deprecation warning). `.units` is itself localized.
             let deadline = seconds.formatted(.units(allowed: [.minutes, .seconds], width: .wide))
-            return String(localized: "Komut \(deadline) içinde bitmedi.\nKomut: \(command)",
+            return String(localized: "Komut \(deadline) içinde bitmedi: \(command)",
                           comment: "Shell error: a command ran past its deadline (duration, command)")
         }
     }

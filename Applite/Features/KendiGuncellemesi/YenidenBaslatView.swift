@@ -14,7 +14,7 @@ struct YenidenBaslatView: View {
 
     private var aciklama: LocalizedStringKey {
         caskManager.gorevSuruyor
-            ? "Süren işler bitince yeniden başlatabilirsiniz."
+            ? "Süren görevler bitince yeniden başlatabilirsiniz."
             : "Yeni sürüm, yeniden başlatınca açılır."
     }
 
@@ -43,7 +43,7 @@ struct YenidenBaslatView: View {
             .buttonStyle(.borderedProminent)
             .disabled(caskManager.gorevSuruyor)
             .help(caskManager.gorevSuruyor
-                  ? "Süren işler bitince etkinleşir"
+                  ? "Süren görevler bitince etkinleşir"
                   : "Bakkal kapanır ve yeni sürüm açılır")
         }
         .padding(.horizontal, 18)

@@ -173,28 +173,6 @@
         }
       }
     },
-    "%lld/%lld uygulama güncellendi…" : {
-      "comment" : "Bulk update progress header",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/%lld uygulama güncellendi…"
-          }
-        }
-      }
-    },
-    "%lld/%lld uygulama yüklendi…" : {
-      "comment" : "Bulk install progress header",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/%lld uygulama yüklendi…"
-          }
-        }
-      }
-    },
     "**Bu uygulama artık desteklenmiyor**\n**Neden:** %@\n**Tarih:** %@" : {
       "localizations" : {
         "tr" : {
@@ -623,6 +601,17 @@
         }
       }
     },
+    "Güncelleniyor: %lld/%lld" : {
+      "comment" : "Bulk update progress header (done/total)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleniyor: %lld/%lld"
+          }
+        }
+      }
+    },
     "Hakkında" : {
       "localizations" : {
         "tr" : {
@@ -711,16 +700,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Homebrew bulunamadı"
-          }
-        }
-      }
-    },
-    "Homebrew mağazaya güvenemedi. Biraz sonra yeniden deneyin." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew mağazaya güvenemedi. Biraz sonra yeniden deneyin."
           }
         }
       }
@@ -837,24 +816,24 @@
         }
       }
     },
-    "Komut %@ içinde bitmedi.\nKomut: %@" : {
+    "Komut %@ içinde bitmedi: %@" : {
       "comment" : "Shell error: a command ran past its deadline (duration, command)",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Komut %@ içinde bitmedi.\nKomut: %@"
+            "value" : "Komut %@ içinde bitmedi: %@"
           }
         }
       }
     },
-    "Komut başarısız oldu.\nKomut: %@ (çıkış kodu: %d)\nÇıktı: %@" : {
+    "Komut başarısız oldu: %@ (çıkış kodu: %d)\nÇıktı: %@" : {
       "comment" : "Shell error: a command exited with an error (command, exit code, output)",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Komut başarısız oldu.\nKomut: %@ (çıkış kodu: %d)\nÇıktı: %@"
+            "value" : "Komut başarısız oldu: %@ (çıkış kodu: %d)\nÇıktı: %@"
           }
         }
       }
@@ -1010,6 +989,16 @@
         }
       }
     },
+    "Mağazaya güven onayı verilemedi. Biraz sonra yeniden deneyin." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mağazaya güven onayı verilemedi. Biraz sonra yeniden deneyin."
+          }
+        }
+      }
+    },
     "Mağazayı yenile" : {
       "localizations" : {
         "tr" : {
@@ -1081,22 +1070,22 @@
         }
       }
     },
-    "Süren işler bitince etkinleşir" : {
+    "Süren görevler bitince etkinleşir" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Süren işler bitince etkinleşir"
+            "value" : "Süren görevler bitince etkinleşir"
           }
         }
       }
     },
-    "Süren işler bitince yeniden başlatabilirsiniz." : {
+    "Süren görevler bitince yeniden başlatabilirsiniz." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Süren işler bitince yeniden başlatabilirsiniz."
+            "value" : "Süren görevler bitince yeniden başlatabilirsiniz."
           }
         }
       }
@@ -1378,12 +1367,12 @@
         }
       }
     },
-    "Yerine" : {
+    "Yerine geçen" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yerine"
+            "value" : "Yerine geçen"
           }
         }
       }
@@ -1445,6 +1434,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yükleniyor"
+          }
+        }
+      }
+    },
+    "Yükleniyor: %lld/%lld" : {
+      "comment" : "Bulk install progress header (done/total)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükleniyor: %lld/%lld"
           }
         }
       }

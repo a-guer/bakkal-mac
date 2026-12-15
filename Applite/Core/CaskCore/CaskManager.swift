@@ -380,7 +380,7 @@ final class CaskManager {
         } catch {
             Self.logger.error("brew trust failed: \(error.localizedDescription)")
             guvenHatasi = (error as? KomutHatasi)?.localizedDescription
-                ?? String(localized: "Homebrew mağazaya güvenemedi. Biraz sonra yeniden deneyin.")
+                ?? String(localized: "Mağazaya güven onayı verilemedi. Biraz sonra yeniden deneyin.")
             return false
         }
         await loadData()

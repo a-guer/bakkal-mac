@@ -19,9 +19,9 @@ struct ActiveTasksView: View {
                 HStack {
                     Label {
                         if batch.isUpdate {
-                            Text("\(batch.completed)/\(batch.total) uygulama güncellendi…", comment: "Bulk update progress header")
+                            Text("Güncelleniyor: \(batch.completed)/\(batch.total)", comment: "Bulk update progress header (done/total)")
                         } else {
-                            Text("\(batch.completed)/\(batch.total) uygulama yüklendi…", comment: "Bulk install progress header")
+                            Text("Yükleniyor: \(batch.completed)/\(batch.total)", comment: "Bulk install progress header (done/total)")
                         }
                     } icon: {
                         Image(systemName: "square.stack.3d.down.forward")

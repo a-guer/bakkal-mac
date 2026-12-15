@@ -44,3 +44,18 @@ func simgeAdresi(kok: URL, token: String) -> URL {
         .appendingPathComponent("mac")
         .appendingPathComponent(token + ".png")
 }
+
+/// `adres` mağaza kökünün sunucusunda mı: şema, sunucu ve kapı (varsayılanı 80/443) aynı,
+/// adreste kullanıcı bilgisi yok. Kök yoksa (tap `komutIzinli` değil) hiçbir adres değildir.
+/// İndirme boyutu yoklaması (Bilgi penceresi) yalnız buna uyan adrese istek atar.
+func magazadanMi(_ adres: URL, kok: URL?) -> Bool {
+    guard let kok,
+          let sema = adres.scheme?.lowercased(), sema == "http" || sema == "https",
+          sema == kok.scheme?.lowercased(),
+          adres.user == nil, adres.password == nil,
+          let sunucu = adres.host?.lowercased(), !sunucu.isEmpty,
+          sunucu == kok.host?.lowercased()
+    else { return false }
+    let varsayilan = sema == "https" ? 443 : 80
+    return (adres.port ?? varsayilan) == (kok.port ?? varsayilan)
+}

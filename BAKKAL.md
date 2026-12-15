@@ -47,6 +47,15 @@ Aynı klasör iki yerde derlenir:
   Xcode'un koddan çıkardığı dizeleri alır ve hedefsiz ya da katalogda olmayan dize
   bırakmaz.
 
+## Mağaza adresi IP olmalı
+
+Bakkal mağaza kök adresini `brew tap-info --json keceli/magaza` → `remote`'tan çıkarır
+ve simgeleri oradan düz HTTP ile alır. Info.plist'te ATS istisnası yoktur. ATS, düz
+HTTP'yi IP adresinde engellemez, ana bilgisayar adında engeller. Tap bir adla
+(ör. MagicDNS) eklenmişse simgeler sessizce genel simgeye düşer. Kurma, güncelleme ve
+kaldırma bozulmaz. Bu yüzden tap'in adresi IP olmalıdır. Adres depoda ve dmg'de
+geçmez.
+
 ## Yerel Swift (Linux, sudo'suz)
 
 Testler Mac olmadan, Linux'ta da koşar. Araç zinciri
@@ -105,12 +114,31 @@ Adımları şunlardır:
 8. `.app` içinde `Sparkle.framework` yoktur; ikilide ve paket dosyalarında
    `formulae.brew.sh` ile `jsdelivr` geçmez.
 9. Kimlik: `Bakkal.app`, bundle kimliği, sürüm, `CFBundleDevelopmentRegion = tr`,
-   `.lproj` olarak yalnız `tr.lproj`, imzada `get-task-allow` yok; derlenen simge
-   `yapi/simge` altına çıkarılır.
+   `LSMinimumSystemVersion = 14.0` (mağaza cask'ındaki `sonoma`), `.lproj` olarak yalnız
+   `tr.lproj`, imzada `get-task-allow` yok; derlenen simge `yapi/simge` altına çıkarılır.
 10. Zipli `.app`, `bakkal-app` adlı artifact olarak yüklenir.
-11. Duman testi (`test/duman/kosu.sh`).
-12. Çeviri: xliff dışa aktarımı ve `ceviri-denetle.py --xcloc`; simge ve xcloc
-    `bakkal-kimlik` artifact'ına gider.
+11. dmg: `betikler/dmg.sh` → `yapi/Bakkal-<sürüm>.dmg` (içinde `Bakkal.app` ve
+    `/Applications` kısayolu; HFS+ UDZO, mağazanın simge adımı 7z ile okur). `bakkal-dmg`
+    artifact'ı olarak yüklenir; mağazaya giden dosya budur.
+12. Duman testi (`test/duman/kosu.sh`).
+13. Cask uçtan uca (`test/duman/uctan-uca.sh`). dmg, mağaza biçimindeki `bakkal`
+    cask'ıyla (`hazirla.sh bakkal`, `uninstall quit:` yok) koşucunun HTTP tap'inde
+    yayımlanır. Ardından `brew install --cask keceli/magaza/bakkal` çalışır ve
+    `/Applications/Bakkal.app` açılır (`katalog:` satırları). Kendini güncelleme turu:
+    sürümü bir artırılmış ikinci dmg yayımlanır. Bakkal tap'i kendisi tazeler ve kendi
+    cask'ını günceller. Yeniden başlatma çubuğu görünür. "Yeniden başlat" yolu eski
+    süreci kapatır, yeni sürüm `/Applications`'tan açılır (CDHash B). Sonda
+    `brew uninstall --cask`.
+14. Çeviri: xliff dışa aktarımı ve `ceviri-denetle.py --xcloc`; simge ve xcloc
+    `bakkal-kimlik` artifact'ına, ekran görüntüleri ve günlükler `bakkal-duman`
+    artifact'ına gider.
+
+Duman testinin davranışı değiştiren kancaları (`BAKKAL_EYLEM`, `BAKKAL_BREW_ADAYLARI`,
+`BAKKAL_YENIDEN_BASLAT=<saniye>`) yalnız root sahipli işaret dosyası
+(`/Library/Application Support/Bakkal/duman-testi-izni`) varken dinlenir.
+`BAKKAL_YENIDEN_BASLAT`, eylem Bakkal'ın kendi cask'ını güncellediyse o kadar
+saniye bekler (çubuğun ekran görüntüsü için). Sonra "Yeniden başlat" düğmesinin
+yolunu çalıştırır.
 
 Swift kaynaklarında tırnak içinde `Applite` geçen dize kalmaz (tek istisna Hakkında'daki
 lisans notu); katalog da her itmede `ceviri-denetle.py` ile denetlenir.

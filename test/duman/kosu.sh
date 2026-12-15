@@ -155,7 +155,7 @@ ag_baslat() {
                     /^p/ { pid = substr($0, 2) }
                     /^c/ { komut = substr($0, 2) }
                     /^n/ { print ad, (pid == kok ? "uygulama" : "alt"), pid, komut, substr($0, 2) }'
-            sleep 0.2
+            sleep 0.05
         done
     ) >>"$GUNLUK/ag-ornekleri.txt" &
     ORNEKLEYICI=$!
@@ -375,7 +375,20 @@ dogrula "$BASKA tap'i ve cask dosyası dokunulmamış" baska_dokunulmamis
 baslik "6. Ağ bağlantıları (lsof -nP -i, uygulama ve alt süreçleri)"
 ORNEK=$GUNLUK/ag-ornekleri.txt
 touch "$ORNEK"
-bilgi "örnek satırı: $(wc -l <"$ORNEK" | tr -d ' ')"
+# Olumlu denetim: örnekleyici gerçekten görüyor mu? Yavaşlatılmış bir indirme (yaklaşık 5 sn)
+# aynı işlevle örneklenir ve fikstürün ucu görünmelidir.
+head -c 1000000 /dev/urandom >"$FIKSTUR/sunucu/kontrol.bin"
+(curl -s --limit-rate 200k -o /dev/null "$KOK/kontrol.bin"; true) &
+PID=$!
+ag_baslat kontrol
+wait "$PID" 2>/dev/null
+ag_bitir
+PID=""
+dogrula "örnekleyici olumlu denetimi: yavaş curl'ün $IP:$PORT bağlantısı görüldü" \
+    grep -q "^kontrol .*->$IP:$PORT" "$ORNEK"
+grep -v '^kontrol ' "$ORNEK" >"$ORNEK.uygulama"
+ORNEK=$ORNEK.uygulama
+bilgi "uygulama açılışlarından örnek satırı: $(wc -l <"$ORNEK" | tr -d ' ')"
 # NAME: yerel->uzak (bağlı) ya da yalnız yerel (dinleyen / bağlanmamış soket).
 uygulama_uzak=$(awk '$2 == "uygulama" && $NF ~ /->/ { u = $NF; sub(/.*->/, "", u); print u }' "$ORNEK" | sort -u)
 uygulama_yerel=$(awk '$2 == "uygulama" && $NF !~ /->/ { print $NF }' "$ORNEK" | sort -u)

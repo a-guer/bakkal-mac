@@ -35,7 +35,7 @@ BASLANGIC=$(date +%s)
 iyi() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
 kotu() { printf '  \033[31m✗\033[0m %s\n' "$1"; echo "::error::duman: $1"; hata=1; }
 bilgi() { printf '    %s\n' "$1"; }
-baslik() { echo; echo "=== $1"; }
+baslik() { echo; echo "=== $1  [+$(($(date +%s) - BASLANGIC)) sn]"; }
 dogrula() { # <açıklama> <komut...>
     local aciklama=$1
     shift

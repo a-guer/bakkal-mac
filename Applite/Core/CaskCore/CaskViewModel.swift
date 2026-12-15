@@ -55,7 +55,6 @@ final class CaskViewModel {
     var descriptionText: String { record.descriptionText }
     var homepageURL: String? { record.homepageURL }
     var pkgInstaller: Bool { record.pkgInstaller }
-    var downloadsIn365days: Int { record.downloadsIn365days }
 
     /// Homepage as URL
     var homepage: URL? { record.homepage }
@@ -65,26 +64,12 @@ final class CaskViewModel {
 
     /// True if this cask's short *or* full token is in `tokens`. Brew reports either form
     /// depending on the command, so membership checks must accept both.
-    /// Exact identity match against names brew printed as `full_name` — `brew list --cask
-    /// --full-name`, and the same query in `reconcileBatch`.
-    ///
-    /// `full_name` is the bare token for core casks and tap-qualified otherwise, which is exactly
-    /// what `fullToken` holds (every `homebrew/cask` row has `fullToken == token`). Matching these
-    /// against the *bare* token instead would let a tap's `firefox` inherit core firefox's installed
-    /// state — harmless while the two collapsed into one view model, wrong now that `fullToken` is
-    /// the identity and both exist.
+    /// Exact identity match against full Keceli names — `keceliKurulular` (from `brew list --cask
+    /// --full-name`) and `eskiCasklar` (which maps `outdated`'s bare tokens back to full names via
+    /// the installed list). There is deliberately no bare-token match: another tap may ship a cask
+    /// with the same token.
     func matchesFullName(in names: Set<CaskId>) -> Bool {
         names.contains(fullToken)
-    }
-
-    /// Loose match for brew output that prints **bare** tokens even for tap casks — `brew outdated
-    /// --cask -q` does, unlike `list --full-name`.
-    ///
-    /// A bare token can't distinguish two taps' `firefox`, so this is inherently ambiguous and must
-    /// only be applied to casks already known to be installed (see `markOutdated`), which narrows it
-    /// to the one cask that can actually be outdated.
-    func matchesBareToken(in names: Set<CaskId>) -> Bool {
-        names.contains(fullToken) || names.contains(token)
     }
 
     // MARK: - App Launch
@@ -113,16 +98,15 @@ final class CaskViewModel {
     static let dummy = CaskViewModel(
         record: CaskRecord(
             token: "test",
-            fullToken: "homebrew/cask/test",
-            tap: "homebrew/cask",
+            fullToken: "keceli/magaza/test",
+            tap: "keceli/magaza",
             name: "Test",
             descriptionText: "Test application",
-            homepageURL: "https://aerolite.dev/",
+            homepageURL: nil,
             pkgInstaller: false,
             warningType: nil,
             warningDate: nil,
-            warningReason: nil,
-            downloadsIn365days: 100
+            warningReason: nil
         ),
         isInstalled: false
     )
@@ -131,20 +115,16 @@ final class CaskViewModel {
 // MARK: - Icon URLs
 
 extension CaskViewModel {
-    /// Primary app-icon URL: CaskFlow's token-named icons (MIT), served via the jsDelivr CDN.
-    /// jsDelivr avoids the unauthenticated `raw.githubusercontent.com` rate limits that a
-    /// catalog full of icon loads would otherwise hit. Token characters (e.g. `+`) serve unencoded.
+    /// App-icon URL. The only icon source is the Keceli store (`simgeAdresi`), wired up with the
+    /// store root later; until then there is no remote icon and cards show the fallback.
     ///
-    /// Centralized here so every icon call site (app cards, the migration selection sheet) shares
-    /// one source — the single edit point when the icon source is swapped.
+    /// Centralized here so every icon call site shares one source.
     var iconURL: URL? {
-        URL(string: "https://cdn.jsdelivr.net/gh/alielsokary/CaskFlow@icons/\(token).png")
+        nil
     }
 
-    /// Stable Kingfisher cache key for the icon. The `caskflow-` namespace deliberately differs
-    /// from the bare token used by the previous (App-Fair) icon source, so existing installs
-    /// re-fetch from CaskFlow instead of serving the old image cached under the plain token.
-    var iconCacheKey: String { "caskflow-\(token)" }
+    /// Stable Kingfisher cache key for the icon.
+    var iconCacheKey: String { "magaza-\(token)" }
 }
 
 // MARK: -  Protocol conformances

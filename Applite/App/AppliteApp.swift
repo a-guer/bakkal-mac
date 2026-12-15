@@ -7,8 +7,6 @@
 
 import Foundation
 import SwiftUI
-import Sparkle
-import Kingfisher
 
 @main
 struct AppliteApp: App {
@@ -17,13 +15,6 @@ struct AppliteApp: App {
     @State var caskManager = CaskManager()
     
     @AppStorage(Preferences.colorSchemePreference) var colorSchemePreference
-
-    /// Sparkle update controller
-    private let updaterController: SPUStandardUpdaterController
-
-    /// One observable bridge over the updater, shared by the menu bar, Settings and the self-card
-    /// so all three see the same live state.
-    private let updaterModel: UpdaterViewModel
     
     var selectedColorScheme: ColorScheme? {
         switch colorSchemePreference {
@@ -36,19 +27,10 @@ struct AppliteApp: App {
         }
     }
     
-    init() {
-        updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
-        updaterModel = UpdaterViewModel(updater: updaterController.updater)
-
-        // Setup network proxy for Kingfisher
-        KingfisherManager.shared.downloader.sessionConfiguration = NetworkProxyManager.getURLSessionConfiguration()
-    }
-    
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(caskManager)
-                .environment(\.updater, updaterModel)
                 .frame(minWidth: 970, minHeight: 520)
                 .preferredColorScheme(selectedColorScheme)
                 // Give the app delegate the live manager so it can stop running
@@ -58,23 +40,16 @@ struct AppliteApp: App {
         }
         .windowResizability(.contentSize)
         .commands {
-            CommandsMenu(updater: updaterModel, caskManager: caskManager)
+            CommandsMenu(caskManager: caskManager)
         }
         
         Settings {
-            SettingsView(updater: updaterModel)
+            SettingsView()
                 .environment(caskManager)
                 .preferredColorScheme(selectedColorScheme)
         }
         .windowResizability(.contentSize)
         
-        Window("Uninstall Applite", id: "uninstall-self") {
-            UninstallView()
-                .frame(width: 480, height: 520)
-                .preferredColorScheme(selectedColorScheme)
-        }
-        .windowResizability(.contentSize)
-
         WindowGroup("Terminal Output", for: String.self) { $errorString in
             ErrorWindowView(errorString: errorString ?? "N/a")
         }

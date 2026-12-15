@@ -67,12 +67,6 @@ struct AppIconView: View {
 
 #Preview {
     HStack(spacing: 16) {
-        // Working icon
-        AppIconView(
-            iconURL: URL(string: "https://cdn.jsdelivr.net/gh/alielsokary/CaskFlow@icons/firefox.png")!,
-            name: "Firefox",
-            cacheKey: "caskflow-firefox"
-        )
         // Monogram fallback (unresolvable URL)
         AppIconView(
             iconURL: URL(string: "https://example.invalid/nope.png")!,

@@ -15,9 +15,6 @@ struct SidebarView: View {
         List(selection: $selection) {
             Divider()
             
-            Label("Discover", systemImage: "star")
-                .tag(SidebarItem.home)
-            
             Label("Updates", systemImage: "square.and.arrow.down")
                 .badge(caskManager.outdatedCount)
                 .tag(SidebarItem.updates)
@@ -29,16 +26,6 @@ struct SidebarView: View {
                 .badge(caskManager.activeTasks.count)
                 .tag(SidebarItem.activeTasks)
             
-            Label("App Migration", systemImage: "square.and.arrow.up.on.square")
-                .tag(SidebarItem.appMigration)
-            
-            Section("Categories") {
-                ForEach(caskManager.categories) { category in
-                    Label(category.localizedName, systemImage: category.sfSymbol)
-                        .tag(SidebarItem.appCategory(id: category.id))
-                }
-            }
-            
             if !caskManager.taps.isEmpty {
                 Section("Taps") {
                     ForEach(caskManager.taps) { tap in
@@ -47,11 +34,6 @@ struct SidebarView: View {
                             .truncationMode(.head)
                     }
                 }
-            }
-            
-            Section("Homebrew") {
-                Label("Manage Homebrew", systemImage: "mug")
-                    .tag(SidebarItem.brew)
             }
         }
     }

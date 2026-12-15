@@ -9,7 +9,6 @@ import SwiftUI
 
 struct SortingOptionsToolbar: ToolbarContent {
     @AppStorage(Preferences.searchSortOption) var sortBy
-    @AppStorage(Preferences.hideUnpopularApps) var hideUnpopularApps
     @AppStorage(Preferences.hideDisabledApps) var hideDisabledApps
 
     var body: some ToolbarContent {
@@ -22,10 +21,6 @@ struct SortingOptionsToolbar: ToolbarContent {
                     }
                 }
                 .pickerStyle(.inline)
-
-                Toggle(isOn: $hideUnpopularApps) {
-                    Text("Hide apps with few downloads", comment: "Few downloads search filter")
-                }
 
                 Toggle(isOn: $hideDisabledApps) {
                     Text("Hide disabled apps", comment: "Disabled apps search filter")

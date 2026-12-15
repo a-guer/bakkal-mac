@@ -193,13 +193,9 @@ enum InstalledAppLocator {
 
     // MARK: - Appdir
 
-    /// The directory installed apps live in: the user's appdir override when enabled, else `/Applications`.
+    /// The directory installed apps live in. Bakkal has no appdir setting: always `/Applications`.
     private nonisolated static var appDirectory: URL {
-        let custom = UserDefaults.standard.value(for: Preferences.appdirPath)
-        if UserDefaults.standard.value(for: Preferences.appdirOn), !custom.isEmpty {
-            return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath)
-        }
-        return URL.applicationDirectory
+        URL.applicationDirectory
     }
 }
 

@@ -101,11 +101,6 @@ struct AppDatabase {
                 t.column("warningType", .text)
                 t.column("warningDate", .text)
                 t.column("warningReason", .text)
-
-                // Analytics: downloads in last 365 days
-                t.column("downloadsIn365days", .integer)
-                    .notNull()
-                    .defaults(to: 0)
             }
 
             // Bare-token lookups (brew CLI reconciliation, imports) no longer ride the primary key.
@@ -120,13 +115,6 @@ struct AppDatabase {
                 index: "idx_casks_tap",
                 on: "casks",
                 columns: ["tap"]
-            )
-
-            // Index for sorting by popularity
-            try db.create(
-                index: "idx_casks_downloads",
-                on: "casks",
-                columns: ["downloadsIn365days"]
             )
 
             // FTS5 virtual table for full-text search, synced with casks table

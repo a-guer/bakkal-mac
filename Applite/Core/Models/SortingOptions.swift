@@ -8,7 +8,6 @@
 import SwiftUI
 
 enum SortingOptions: String, CaseIterable, Identifiable {
-    case mostDownloaded
     case bestMatch
     case aToZ
 
@@ -16,7 +15,6 @@ enum SortingOptions: String, CaseIterable, Identifiable {
 
     var description: LocalizedStringKey {
         switch self {
-        case .mostDownloaded: return "Most downloaded (default)"
         case .bestMatch: return "Best match"
         case .aToZ: return "A to Z"
         }

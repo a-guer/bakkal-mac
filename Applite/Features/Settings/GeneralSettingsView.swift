@@ -9,7 +9,6 @@ import SwiftUI
 
 struct GeneralSettingsView: View {
     @AppStorage(Preferences.colorSchemePreference) var colorSchemePreference
-    @AppStorage(Preferences.catalogUpdateFrequency) var catalogUpdateFrequency
     @AppStorage(Preferences.notificationSuccess) var notificationOnSuccess
     @AppStorage(Preferences.notificationFailure) var notificationOnFailure
 
@@ -25,14 +24,6 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-            }
-
-            Section("App Catalog") {
-                Picker("Fetch app catalog every:", selection: $catalogUpdateFrequency) {
-                    ForEach(CatalogUpdateFrequency.allCases) { freq in
-                        Text(freq.description)
-                    }
-                }
             }
 
             Section("Notifications") {

@@ -65,15 +65,27 @@ ise çalıştı. Bu yüzden derleme Intel koşucusuna alındı. Uygulama yine un
 Adımları şunlardır:
 
 1. Ortam dökümü.
-2. `swift test`.
-3. `Applite/Bakkal` klasörünün yalnız Foundation kullandığının denetimi
+2. brew trust keşfi (`betikler/guven-kesfi.sh`). Yalnız bilgi verir, hiç başarısız olmaz.
+   Koşucuda geçici iki tap açar ve `brew tap-info --json`, `brew trust --help`,
+   güvenilmemiş tap'ten `info`/`install` çıktılarını günlüğe döker.
+3. `swift test`.
+4. `Applite/Bakkal` klasörünün yalnız Foundation kullandığının denetimi
    (`betikler/yalniz-foundation.sh`).
-4. `xcodebuild` ile Release derlemesi (`generic/platform=macOS`, universal). İmza ad-hoc'tur
+5. Kilit. `"--cask"` dizesi yalnız `Applite/Bakkal/` altında geçebilir: bütün cask
+   komutları `BrewKomutu`'ndan kurulur. `Applite` altında `formulae.brew.sh`,
+   `jsdelivr`, `applite.app`, `discord`, `github.io`, `SUFeedURL` ve `Sparkle`
+   geçmez.
+6. `xcodebuild` ile Release derlemesi (`generic/platform=macOS`, universal). İmza ad-hoc'tur
    (`CODE_SIGN_IDENTITY=-`, `DEVELOPMENT_TEAM=` boş) ve türetilmiş veri
    `yapi/` altına yazılır.
-5. Info.plist ve `codesign` dökümü. `lipo -archs` çıktısında arm64 ile
+7. Info.plist ve `codesign` dökümü. `lipo -archs` çıktısında arm64 ile
    x86_64'ün ikisi de bulunmazsa adım kırmızı olur.
-6. Zipli `.app`, `bakkal-app` adlı artifact olarak yüklenir.
+8. `.app` içinde `Sparkle.framework` yoktur; ikilide ve paket dosyalarında
+   `formulae.brew.sh` ile `jsdelivr` geçmez.
+9. Zipli `.app`, `bakkal-app` adlı artifact olarak yüklenir.
+
+Kilit adımı kırmızı olsa da derleme ve derleme sonrası denetimler koşar; iş yine
+kırmızı biter.
 
 Uygulama yalnız CI'de derlenir. Bu depoda Xcode projesi gerektiren yerel bir
 adım yoktur.

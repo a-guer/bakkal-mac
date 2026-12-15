@@ -20,7 +20,6 @@ struct SearchView: View {
     @State private var isSearching = false
 
     @AppStorage(Preferences.searchSortOption) private var sortBy
-    @AppStorage(Preferences.hideUnpopularApps) private var hideUnpopularApps
     @AppStorage(Preferences.hideDisabledApps) private var hideDisabledApps
 
     private static let logger = Logger(
@@ -69,9 +68,6 @@ struct SearchView: View {
 
     private var displayedResults: [CaskViewModel] {
         var filtered = results
-        if hideUnpopularApps {
-            filtered.removeAll { $0.downloadsIn365days <= 500 }
-        }
         if hideDisabledApps {
             filtered.removeAll { $0.warning?.isDisabled ?? false }
         }
@@ -81,8 +77,6 @@ struct SearchView: View {
             break
         case .aToZ:
             filtered.sort { $0.name < $1.name }
-        case .mostDownloaded:
-            filtered.sort { $0.downloadsIn365days > $1.downloadsIn365days }
         }
         return filtered
     }

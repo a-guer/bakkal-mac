@@ -48,11 +48,6 @@ struct CaskRecord: Equatable {
 
     /// Caveat text or deprecation reason
     let warningReason: String?
-
-    // MARK: - Analytics
-
-    /// Number of downloads in last 365 days
-    var downloadsIn365days: Int
 }
 
 // MARK: - Persistence Types
@@ -107,7 +102,7 @@ extension CaskRecord {
 
 extension CaskRecord {
     /// Creates a CaskRecord from a CaskDTO (API response object)
-    init(fromDTO dto: CaskDTO, downloadsIn365days: Int = 0) {
+    init(fromDTO dto: CaskDTO) {
         self.token = dto.token
         self.fullToken = dto.fullToken
         self.tap = dto.tap
@@ -115,7 +110,6 @@ extension CaskRecord {
         self.descriptionText = dto.desc ?? "N/A"
         self.homepageURL = dto.homepage.isEmpty ? nil : dto.homepage
         self.pkgInstaller = dto.url.hasSuffix("pkg")
-        self.downloadsIn365days = downloadsIn365days
 
         // Determine warning type
         if dto.disabled {

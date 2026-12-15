@@ -44,9 +44,8 @@ enum DownloadSizeProbe {
 
         // One session for both strategies, invalidated on the way out. A `URLSession` retains
         // itself until told otherwise, so building one per request would strand two of them
-        // every time Get Info is opened. It stays per-probe rather than a shared `static` so
-        // that a proxy the user configures mid-session is picked up on the next probe.
-        let session = URLSession(configuration: NetworkProxyManager.getURLSessionConfiguration())
+        // every time Get Info is opened.
+        let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }
 
         if let size = await headSize(of: url, session: session) {

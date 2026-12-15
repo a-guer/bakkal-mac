@@ -83,20 +83,14 @@ final class BrewService {
         return runTask(for: vm) {
             Self.logger.info("Cask \"\(vm.token)\" installation started")
 
-            // Always --force: the Install button only shows when the cask isn't tracked as
-            // installed, so force just overwrites/adopts any untracked copy already on disk instead
-            // of erroring — and it's identical to a plain install when nothing is there.
-            // Use `fullToken` (like every sibling op) so a tapped token that collides with a core
-            // cask installs the intended cask, not the core one.
-            var arguments = ["install", "--cask", vm.fullToken, "--force"]
-            arguments.append(contentsOf: Self.appdirArguments())
-
             // Setup progress
             vm.progressState = .busy(withTask: "")
 
-            // Run install command and stream output
-            let result = await self.streamBrewCommand(
-                arguments,
+            // Run install command and stream output. `BrewKomutu.kur` always passes --force: the
+            // Install button only shows when the cask isn't tracked as installed, so force just
+            // overwrites/adopts any untracked copy already on disk instead of erroring.
+            let result = await self.keceliAkisi(
+                { try BrewKomutu.kur([vm.fullToken]) },
                 vm: vm,
                 busyLabel: String(localized: "Installing", comment: "Install progress text")
             )
@@ -150,25 +144,20 @@ final class BrewService {
         runTask(for: vm) {
             vm.progressState = .busy(withTask: String(localized: "Uninstalling", comment: "Uninstall progress text"))
 
-            // Always --force (mirrors the bulk-install rationale): a cask whose files are partly
-            // gone — app manually trashed, an orphaned font, a half-finished install — otherwise
-            // fails a plain uninstall and strands the entry. Force makes uninstall resilient.
-            var arguments: [String] = ["uninstall", "--cask", vm.fullToken, "--force"]
-
-            // --zap additionally removes the cask's app data (prefs/caches/launch agents).
-            if zap {
-                arguments.append("--zap")
-            }
-
+            // `BrewKomutu.kaldir` always passes --force: a cask whose files are partly gone — app
+            // manually trashed, a half-finished install — otherwise fails a plain uninstall and
+            // strands the entry. --zap additionally removes the cask's app data.
             var output: String = ""
 
             do {
+                let arguments = try BrewKomutu.kaldir(vm.fullToken, zap: zap)
+                try await MagazaIzni.denetle()
                 output = try await Shell.runBrewCommand(arguments)
             } catch {
                 await self.showFailure(
                     for: vm,
                     error: error,
-                    output: output,
+                    output: output.isEmpty ? error.localizedDescription : output,
                     failureTitle: String(localized: "Failed to uninstall \(vm.name)", comment: "Failed app install notification title"),
                     failureMessage: error.localizedDescription
                 )
@@ -193,7 +182,7 @@ final class BrewService {
             let updateLabel = String(localized: "Updating", comment: "Update progress text")
             vm.progressState = .busy(withTask: updateLabel)
 
-            let result = await self.streamBrewCommand(["upgrade", "--cask", vm.fullToken], vm: vm, busyLabel: updateLabel)
+            let result = await self.keceliAkisi({ try BrewKomutu.guncelle([vm.fullToken]) }, vm: vm, busyLabel: updateLabel)
 
             // Stopped by the user — no success/failure surface.
             if Task.isCancelled {
@@ -229,7 +218,7 @@ final class BrewService {
             let reinstallLabel = String(localized: "Reinstalling", comment: "Reinstall progress text")
             vm.progressState = .busy(withTask: reinstallLabel)
 
-            let result = await self.streamBrewCommand(["reinstall", "--cask", vm.fullToken], vm: vm, busyLabel: reinstallLabel)
+            let result = await self.keceliAkisi({ try BrewKomutu.yenidenKur(vm.fullToken) }, vm: vm, busyLabel: reinstallLabel)
 
             // Stopped by the user — no success/failure surface.
             if Task.isCancelled {
@@ -322,7 +311,9 @@ final class BrewService {
 
     /// Gets additional info for a cask from brew CLI
     func getAdditionalInfoForCask(_ vm: CaskViewModel) async throws -> CaskAdditionalInfo {
-        let json = try await Shell.runBrewCommand(["info", "--json=v2", "--cask", vm.fullToken])
+        let arguments = try BrewKomutu.bilgi(vm.fullToken)
+        try await MagazaIzni.denetle()
+        let json = try await Shell.runBrewCommand(arguments)
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         let decoder = JSONDecoder()
@@ -505,15 +496,19 @@ final class BrewService {
         }
         for key in ambiguousKeys { lookup[key] = nil }
 
-        var arguments = [kind.subcommand, "--cask"] + vms.map(\.fullToken)
-        if kind == .install {
-            // --force: bulk install is only used by app-list import, which commonly re-lists casks
-            // that are already installed (or orphaned — e.g. a font whose files remain after brew
-            // lost track). Without --force any one of those raises a hard error that can abort the
-            // whole `brew install` batch and fail the rest. Reinstalling is low-risk and makes
-            // import resilient.
-            arguments.append("--force")
-            arguments.append(contentsOf: Self.appdirArguments())
+        // `BrewKomutu.kur` passes --force (an already-installed or orphaned cask would otherwise
+        // abort the whole batch); the tap is re-read right before the process starts.
+        let arguments: [String]
+        do {
+            let fullTokens = vms.map(\.fullToken)
+            arguments = try (kind == .install
+                ? BrewKomutu.kur(fullTokens)
+                : BrewKomutu.guncelle(fullTokens))
+            try await MagazaIzni.denetle()
+        } catch {
+            Self.logger.error("Batch \(kind.subcommand) refused: \(error.localizedDescription)")
+            for vm in vms { vm.progressState = .failed(output: error.localizedDescription) }
+            return
         }
 
         batchProgress = BatchProgress(completed: 0, total: vms.count, isUpdate: kind == .update)
@@ -636,9 +631,15 @@ final class BrewService {
         }
         var brewTokens: Set<String> = []
         if vms.contains(where: { !isResolved($0) }) {
-            let args = kind == .install ? ["list", "--cask", "--full-name"] : ["outdated", "--cask", "-q"]
-            let out = (try? await Shell.runBrewCommand(args)) ?? ""
-            brewTokens = Set(out.split(whereSeparator: \.isNewline).map(String.init))
+            switch kind {
+            case .install:
+                let out = (try? await Shell.runBrewCommand(BrewKomutu.liste())) ?? ""
+                brewTokens = Set(keceliKurulular(listeCiktisi: out))
+            case .update:
+                // Full Keceli names (bare tokens are mapped back only via the installed list).
+                let installed = Set(vms.filter(\.isInstalled).map(\.fullToken))
+                brewTokens = (try? await InstalledCaskService().getOutdatedCasks(installed: installed)) ?? []
+            }
         }
 
         var succeeded = 0
@@ -652,12 +653,11 @@ final class BrewService {
             case .failed:
                 ok = false
             default:
-                // No marker seen — decide from the single brew query. `list --full-name` is an
-                // exact identity match; `outdated -q` prints bare tokens, so it stays loose but can
-                // only mean *this* cask when it's the installed one.
+                // No marker seen — decide from the single brew query; both yield full Keceli names,
+                // so this is an exact identity match.
                 let listed = kind == .install
                     ? vm.matchesFullName(in: brewTokens)
-                    : (vm.isInstalled && vm.matchesBareToken(in: brewTokens))
+                    : (vm.isInstalled && vm.matchesFullName(in: brewTokens))
                 switch kind {
                 case .install:
                     ok = listed
@@ -750,12 +750,23 @@ final class BrewService {
         return number * multiplier
     }
 
-    /// The `--appdir=<path>` argument (as a single argv element, no shell quoting) when the user
-    /// has set a custom install directory, else empty. Shared by single and bulk install.
-    private static func appdirArguments() -> [String] {
-        guard UserDefaults.standard.value(for: Preferences.appdirOn) else { return [] }
-        let appdirPath = UserDefaults.standard.value(for: Preferences.appdirPath)
-        return ["--appdir=\(appdirPath)"]
+    /// Streams a single-cask command whose arguments come from `BrewKomutu` (so a non-Keceli name
+    /// is refused before brew runs), re-reading the tap right before the process starts
+    /// (`MagazaIzni.denetle`). A refusal surfaces like any other failure, with its Turkish
+    /// description as the output.
+    private func keceliAkisi(
+        _ komut: () throws -> [String],
+        vm: CaskViewModel,
+        busyLabel: String
+    ) async -> Result<String, BrewStreamError> {
+        let arguments: [String]
+        do {
+            arguments = try komut()
+            try await MagazaIzni.denetle()
+        } catch {
+            return .failure(BrewStreamError(underlying: error, output: error.localizedDescription))
+        }
+        return await streamBrewCommand(arguments, vm: vm, busyLabel: busyLabel)
     }
 
     /// Streams a brew command, updating `vm.progressState` from each parsed line.

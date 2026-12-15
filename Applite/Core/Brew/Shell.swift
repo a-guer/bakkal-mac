@@ -434,16 +434,14 @@ enum Shell {
         let pipe = Pipe()
 
         // Set up environment
-        var environment: [String: String] = [
+        let environment: [String: String] = [
             "SUDO_ASKPASS": scriptPath,
             "TERM": "xterm-256color", // Ensure terminal emulation
             "HOME": homeDirectory,
             "HOMEBREW_NO_ASK": "1", // Brew 6+ enables ask mode (confirmation prompts) by default; Applite drives brew non-interactively
             "HOMEBREW_NO_ENV_HINTS": "1", // Suppress advisory hint lines so they don't clutter the parsed output stream
-            // Load-bearing for the CLT-free annex: without this every brew command tries a
-            // git-based self-update, which needs git (absent without Command Line Tools) and
-            // would pop the macOS CLT install dialog. Applite keeps the annex fresh by
-            // re-fetching the tarball instead (see AnnexBrewManager.refreshAnnexBrew).
+            // Without this every brew command may start a git-based self-update (slow, and it
+            // would also run inside install/uninstall progress).
             "HOMEBREW_NO_AUTO_UPDATE": "1",
             // …but HOMEBREW_NO_AUTO_UPDATE disables two things, not one: the git self-update above
             // *and* the lightweight JSON API metadata refresh. Without the API refresh brew never
@@ -459,40 +457,6 @@ enum Shell {
             // left unset) this keeps git off the cask install path entirely.
             "HOMEBREW_CURL_PATH": "/usr/bin/curl"
         ]
-
-        // The annex has no real git (no CLT). Point brew at a shim so its `git --version`
-        // availability check passes; brew still curls the cask download. Only for the annex — a
-        // user's own brew keeps its real git so git-source casks and `brew update` still work.
-        //
-        // No `HOMEBREW_DEVELOPER` needed anymore: brew 6.0.12 (PR #23061) enabled the FFI
-        // quarantine/xattr/trash helpers for all users and deleted the Swift fallback scripts, so
-        // casks install and uninstall/zap without ever shelling out to Swift or `xcrun` — the last
-        // two CLT-dialog triggers on a machine without Command Line Tools — with no developer flag.
-        // Brew 6.0.10 had already dropped the earlier triggers (the fatal ARM dev-tools check and
-        // the `xcrun -find` fallback in `DevelopmentTools.locate`). Not setting the flag is also
-        // safer: it would otherwise turn some deprecated-DSL warnings into hard errors.
-        if BrewPaths.selectedBrewOption == .annex {
-            GitShim.ensureInstalled()
-            environment["HOMEBREW_GIT_PATH"] = GitShim.executable.path(percentEncoded: false)
-            // Disable bootsnap for the annex. Its load-path cache is keyed only on the Ruby
-            // version + installed gems (see brew's startup/bootsnap.rb) — NOT the brew version — and
-            // lives under HOMEBREW_CACHE, which survives an annex wipe. Because the annex tracks
-            // `master` and is refreshed by re-extracting the tarball *over* the tree, brew's own Ruby
-            // files change while that cache key stays constant, so a stale entry makes brew report an
-            // on-disk file as "cannot load such file" (e.g. `lock_file/formula_lock`). A version pin
-            // hid this by keeping the files byte-identical; unpinned, we must bypass the cache.
-            environment["HOMEBREW_NO_BOOTSNAP"] = "1"
-        }
-
-        if let proxySettings = try? NetworkProxyManager.getSystemProxySettings() {
-            logger.info("Network proxy is enabled. Type: \(proxySettings.type.rawValue)")
-            environment["ALL_PROXY"] = proxySettings.fullString
-        }
-
-        if let mirrorEnvironmentVariables = MirrorEnvironment.getEnvironmentVariables() {
-            logger.info("Mirror enabled. API domain: \(mirrorEnvironmentVariables["HOMEBREW_API_DOMAIN"] ?? "not set")")
-            environment.merge(mirrorEnvironmentVariables) { (_, new) in new }
-        }
 
         task.standardOutput = pipe
         task.standardError = pipe

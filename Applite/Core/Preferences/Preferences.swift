@@ -28,37 +28,14 @@ struct PreferenceKey<Value: Sendable>: Sendable {
 enum Preferences {
     // General
     static let colorSchemePreference = PreferenceKey("colorSchemePreference", default: ColorSchemePreference.system)
-    static let catalogUpdateFrequency = PreferenceKey("catalogUpdateFrequency", default: CatalogUpdateFrequency.default)
     static let notificationSuccess = PreferenceKey("notificationSuccess", default: false)
     static let notificationFailure = PreferenceKey("notificationFailure", default: true)
 
-    // Brew
-    static let brewPathOption = PreferenceKey("brewPathOption", default: BrewPaths.PathOption.annex.rawValue)
-    static let customUserBrewPath = PreferenceKey("customUserBrewPath", default: "/opt/homebrew/bin/brew")
-    static let includeCasksFromTaps = PreferenceKey("includeCasksFromTaps", default: true)
-    static let appdirOn = PreferenceKey("appdirOn", default: false)
-    static let appdirPath = PreferenceKey("appdirPath", default: "/Applications")
-    static let greedyUpgrade = PreferenceKey("greedyUpgrade", default: false)
-
-    // Annex Homebrew freshness (Applite's own tarball install; brew's git self-update is unavailable without CLT)
-    static let annexLastRefreshDate = PreferenceKey("annexLastRefreshDate", default: 0.0) // timeIntervalSince1970; 0 = never
-    static let annexUpdateFrequency = PreferenceKey("annexUpdateFrequency", default: CatalogUpdateFrequency.default)
-
-    // Proxy
-    static let networkProxyEnabled = PreferenceKey("networkProxyEnabled", default: true)
-    static let preferredProxyType = PreferenceKey("preferredProxyType", default: NetworkProxyType.http)
-
-    // Mirrors
-    static let mirrorEnabled = PreferenceKey("mirrorEnabled", default: false)
-    static let mirrorAPIDomain = PreferenceKey("mirrorAPIDomain", default: "")
-    static let mirrorBrewGitRemote = PreferenceKey("mirrorBrewGitRemote", default: "")
-    static let mirrorCoreGitRemote = PreferenceKey("mirrorCoreGitRemote", default: "")
-    static let mirrorBottleDomain = PreferenceKey("mirrorBottleDomain", default: "")
+    // Brew (detected: /opt/homebrew, then /usr/local)
+    static let brewPathOption = PreferenceKey("brewPathOption", default: BrewPaths.PathOption.defaultAppleSilicon.rawValue)
 
     // Sorting options
-    static let searchSortOption = PreferenceKey("searchSortOption", default: SortingOptions.mostDownloaded)
-    static let categorySortOption = PreferenceKey("categorySortOption", default: CategorySortingOptions.mostDownloaded)
-    static let hideUnpopularApps = PreferenceKey("hideUnpopularApps", default: false)
+    static let searchSortOption = PreferenceKey("searchSortOption", default: SortingOptions.bestMatch)
     static let hideDisabledApps = PreferenceKey("hideDisabledApps", default: false)
 }
 

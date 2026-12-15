@@ -11,7 +11,6 @@ import SwiftUI
 
 typealias CaskId = String
 typealias TapId = String
-typealias BrewAnalyticsDictionary = [CaskId: Int]
 
 /// Thin coordinator that owns the data loader, registry, and brew service.
 /// Views access it via `@Environment(CaskManager.self)`.
@@ -22,22 +21,25 @@ final class CaskManager {
     private let registry: CaskViewModelRegistry
     private let brewService: BrewService
 
-    /// Resolves brew on launch (detect existing / install annex) without onboarding or CLT.
-    /// `ContentView` observes `bootstrap.phase` to show the install sheet.
+    /// Detects brew on launch (`/opt/homebrew`, then `/usr/local`); never installs it.
+    /// `ContentView` observes `bootstrap.phase` to show the "Homebrew not found" card.
     let bootstrap = HomebrewBootstrap()
 
-    /// Categories shown in the sidebar and Discover view.
-    /// Initialized synchronously from the bundled `categories.json` with empty `casks`
-    /// arrays so the UI renders structure from launch; replaced with resolved view models
-    /// after `loadCatalogData()` finishes. `CategoryLoadResult` equality is id-based, so
-    /// this assignment is invisible to `selection` and to SwiftUI's identity tracking —
-    /// the cask cards inside each section just flip from shimmer placeholders to real data.
-    private(set) var categories: [CategoryLoadResult]
-
+    /// The Keceli tap (only ever `keceli/magaza`), resolved after stage 1.
     private(set) var taps: [TapLoadResult] = []
 
+    /// `keceli/magaza` on this Mac, read with `brew tap-info --json` on every load. Brew commands
+    /// that name a cask additionally re-read it right before they run (`MagazaIzni.denetle`).
+    private(set) var tapDurumu: TapDurumu = .kuruluDegil
+
+    /// Store root (icons), derived from the tap remote; `nil` unless the tap is `komutIzinli`.
+    var magazaKoku: URL? { tapDurumu.kok }
+
+    /// No working Homebrew was found (the status card is up; no brew command runs).
+    var brewYok: Bool { bootstrap.phase == .brewMissing }
+
     /// True while brew CLI is being queried for installed/outdated state.
-    /// Catalog (categories/taps) is independent and lights up before this flips false.
+    /// The catalog lights up before this flips false.
     private(set) var isResolvingInstalledState: Bool = false
 
     /// True while a manual catalog refresh is running (toolbar action).
@@ -89,7 +91,6 @@ final class CaskManager {
         self.registry = reg
         self.dataLoader = dataLoader ?? CaskDataLoader(registry: reg)
         self.brewService = brewService ?? BrewService()
-        self.categories = Self.loadInitialCategories()
 
         // An operation that finds the brew path invalid re-resolves brew through `bootstrap` — the
         // one owned "is brew usable" state — instead of handling a broken brew its own way (E1/F1).
@@ -98,23 +99,6 @@ final class CaskManager {
             await bootstrap.run()
             return bootstrap.isBrewReady
         }
-    }
-
-    /// Loads the category list (cached remote copy → bundled fallback) and returns placeholder
-    /// `CategoryLoadResult`s (no resolved casks). Lets the sidebar and Discover section structure
-    /// render before stage 1 completes — including any last-known-good remote curation. Returns
-    /// `[]` on total failure; the catalog load will repopulate it later.
-    private static func loadInitialCategories() -> [CategoryLoadResult] {
-        CategoryProvider.loadCategories()
-            .map { CategoryLoadResult(id: $0.id, sfSymbol: $0.sfSymbol, casks: []) }
-    }
-    
-    // MARK: - Registry Forwarding
-    
-    /// Resolves import tokens to view models via the DB (creates them if not already live), so an
-    /// imported app list installs casks the user has never opened — not just ones already on screen.
-    func resolveViewModels(forTokens tokens: Set<CaskId>) async throws -> [CaskViewModel] {
-        try await dataLoader.viewModels(forTokens: tokens)
     }
 
     // MARK: - Brew Operation Forwarding
@@ -190,47 +174,29 @@ final class CaskManager {
         ]
     }
 
-    /// Launch entry point. Loads the brew-independent catalog immediately (so the UI lights up
-    /// even while the annex is still installing), resolves brew via `bootstrap`, then loads the
-    /// installed/outdated state once a valid brew is `.ready`. Finally kicks a silent annex
-    /// freshness check. Any non-ready outcome leaves `bootstrap.phase` broken, which is the single
-    /// surface for it — the install sheet `ContentView` shows for `.installing` also covers every
-    /// failure, so nothing else has to react here.
+    /// Launch entry point. Detects brew via `bootstrap`; a missing brew leaves `bootstrap.phase`
+    /// `.brewMissing`, which is the single surface for it (the status card `ContentView` shows), so
+    /// nothing else has to react here and no brew command runs. Otherwise loads everything.
     func bootstrapAndLoad() async {
         Self.logger.info("Bootstrap + load started")
 
-        // Defer the catalog error: if the brew bootstrap also fails (same offline root cause), the
-        // setup overlay is the single error surface — the catalog alert must not stack on it. Only
-        // raise it below, once brew is ready and the overlay won't appear.
-        let catalogError = await loadCatalog()
         await bootstrap.run()
 
-        if bootstrap.isBrewReady {
-            if let catalogError {
-                alert.show(error: catalogError, title: "Couldn't load app catalog", actions: loadFailureActions(surfacingIn: alert))
-            }
-            await loadInstalledState(surfacingErrorsIn: alert)
-            await bootstrap.refreshAnnexIfStale()
-        } else if case .failed(let message) = bootstrap.phase {
-            Self.logger.error("Bootstrap failed: \(message)")
-        } else if case .brewMissing(let path) = bootstrap.phase {
-            Self.logger.error("Selected brew missing at \(path)")
+        guard bootstrap.isBrewReady else {
+            Self.logger.error("No usable Homebrew")
+            return
         }
+
+        await loadAll(forceSync: false, surfacingErrorsIn: alert)
     }
 
-    /// Explicit reload used by the ⌘R menu action, the Settings "Refresh Catalog" prompt, and the
-    /// load-failure alert's retry. Reloads the catalog, then — if the selected brew is valid — the
-    /// installed/outdated state; otherwise re-runs `bootstrap` to try to recover, leaving the
-    /// resulting `bootstrap.phase` to surface a brew that's genuinely unusable.
-    /// Returns whether the load actually completed — callers that show "this needs refreshing"
-    /// affordances must not clear them on a load that silently did nothing (the broken-brew branch
-    /// below deliberately drops its error, so the return value is the only signal).
+    /// Explicit reload used by the ⌘R menu action and the load-failure alert's retry. If the
+    /// selected brew is no longer valid it re-runs `bootstrap` first, leaving the resulting
+    /// `bootstrap.phase` to surface a brew that's genuinely missing.
+    /// Returns whether the load actually completed.
     ///
-    /// `surfacingErrorsIn` decides *which window* hears about a failure. It defaults to the main
-    /// window's alert, but a caller in another scene must pass that scene's own manager: alerts are
-    /// presented at a window's root, so an error raised from Settings into the main window's queue
-    /// appears behind Settings — or, if the main window is closed, is queued against nothing and
-    /// eventually dropped.
+    /// `surfacingErrorsIn` decides *which window* hears about a failure; it defaults to the main
+    /// window's alert.
     @discardableResult
     func loadData(
         forceSync: Bool = false,
@@ -242,62 +208,54 @@ final class CaskManager {
         if forceSync { isRefreshingCatalog = true }
         defer { if forceSync { isRefreshingCatalog = false } }
 
-        // Defer the catalog error (see `bootstrapAndLoad`): a forced ⌘R sync while brew is also
-        // unusable and offline would otherwise stack the catalog alert on the setup overlay. Raise
-        // it only on the branches where brew is valid/recovered and no overlay will show.
-        let catalogError = await loadCatalog(forceSync: forceSync)
-
-        if await BrewPaths.isSelectedBrewPathValid() {
-            if let catalogError {
-                surface.show(error: catalogError, title: "Couldn't load app catalog", actions: loadFailureActions(surfacingIn: surface))
+        let brewValid = await BrewPaths.isSelectedBrewPathValid()
+        if !brewValid {
+            await bootstrap.run()
+            guard bootstrap.isBrewReady else {
+                // `bootstrap` is now `.brewMissing`, so ContentView is already showing the status
+                // card. That phase is the single surface for a missing brew.
+                Self.logger.error("Load skipped: no usable Homebrew")
+                return false
             }
-            await loadInstalledState(surfacingErrorsIn: surface)
-            return true
         }
 
-        // Selected brew is invalid — attempt recovery (detect existing / reinstall annex).
-        await bootstrap.run()
+        return await loadAll(forceSync: forceSync, surfacingErrorsIn: surface)
+    }
 
-        guard bootstrap.isBrewReady else {
-            // Brew is genuinely unusable. `bootstrap` is now in `.failed`/`.brewMissing`, so
-            // ContentView is already showing the setup overlay (real message + Retry +
-            // Troubleshooting + "use your own Homebrew"). That phase is the single surface for a
-            // broken brew, so don't stack an alert on it — the catalog error is dropped here.
-            let versionOutput = (try? await Shell.runBrewCommand(["--version"])) ?? "n/a"
-            Self.logger.error(
-                """
-                Cask load failure. Reason: selected brew path seems invalid and recovery failed.
-                Brew executable path: \(BrewPaths.currentBrewExecutable.path(percentEncoded: false))
-                brew --version output: \(versionOutput)
-                """
-            )
-            return false
+    /// Reads the tap, then stage 1 (catalog), then — only if the tap is `komutIzinli` — stage 2.
+    @discardableResult
+    private func loadAll(forceSync: Bool, surfacingErrorsIn surface: AlertManager) async -> Bool {
+        tapDurumu = await MagazaIzni.tapDurumuOku()
+        let izinli = komutIzinli(tapDurumu)
+        if !izinli {
+            Self.logger.error("keceli/magaza is not usable (installed: \(self.tapDurumu.kurulu)); no cask commands will run")
         }
 
-        // Recovered — the catalog alert is now the only possible surface, so raise it.
+        let catalogError = await loadCatalog(forceSync: forceSync, izinli: izinli)
         if let catalogError {
             surface.show(error: catalogError, title: "Couldn't load app catalog", actions: loadFailureActions(surfacingIn: surface))
         }
-        await loadInstalledState(surfacingErrorsIn: surface)
+
+        if izinli {
+            await loadInstalledState(surfacingErrorsIn: surface)
+        } else {
+            dataLoader.resetInstalledState()
+        }
         return catalogError == nil
     }
 
-    /// Stage 1: catalog (categories + taps) from the local DB — fast, no brew CLI dependency.
+    /// Stage 1: the Keceli catalog from the local tap (synced into the DB).
     ///
     /// Returns the failure (or `nil` on success) instead of surfacing it directly, so the caller
-    /// can decide *whether* to raise the alert: on launch/recovery a catalog failure often shares
-    /// its root cause (offline) with a brew bootstrap failure, and the setup overlay must be the
-    /// single error surface — the alert can't stack on top. Every caller currently defers, so this
-    /// only logs and returns the error.
+    /// decides where the alert goes.
     @discardableResult
-    private func loadCatalog(forceSync: Bool = false) async -> Error? {
+    private func loadCatalog(forceSync: Bool = false, izinli: Bool) async -> Error? {
         do {
             // Animate the placeholder→full transition so cask cards cross-fade into place
             // rather than swapping instantly mid-shimmer-cycle.
-            let catalog = try await dataLoader.loadCatalogData(forceSync: forceSync)
+            let taps = try await dataLoader.loadCatalogData(forceSync: forceSync, izinli: izinli)
             withAnimation(.easeInOut(duration: 0.25)) {
-                self.categories = catalog.categories
-                self.taps = catalog.taps
+                self.taps = taps
             }
             return nil
         } catch {
@@ -317,10 +275,8 @@ final class CaskManager {
             // interleave with — and then revert — a concurrent install/update's optimistic state
             // write (F2 / P2-3 dual-writer stomp).
             //
-            // Within the queue slot the two calls stay serial, not concurrent: on a fresh annex the
-            // first brew command triggers a one-time `brew vendor-install ruby`, and two brews racing
-            // that lock fail with "already locked". Bootstrap primes Ruby up front, but keep these
-            // ordered as a second line of defense.
+            // Within the queue slot the two calls stay serial, not concurrent: Homebrew doesn't
+            // support concurrent invocations, and the outdated query names the installed list.
             try await brewService.runSerialized {
                 try await self.dataLoader.refreshInstalled()
                 // Outdated is a nested best-effort step: if it fails, keep the (good) installed state

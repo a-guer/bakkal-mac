@@ -13,23 +13,16 @@ struct ContentView: View {
     /// Currently selected sidebar item. Optional so the selection can be cleared
     /// while a search is active, so a sidebar tap can interrupt the search instead
     /// of being swallowed by the SearchView in the detail pane.
-    @State var selection: SidebarItem? = .home
+    @State var selection: SidebarItem? = .installed
 
     /// Remembers the last non-nil selection so that clearing the search field
     /// (e.g. via Esc) can restore the user to the screen they were on.
-    @State var lastSelection: SidebarItem = .home
-
-    /// If true the sidebar is disabled
-    @State var modifyingBrew = false
+    @State var lastSelection: SidebarItem = .installed
 
     /// App search query
     @State var searchInput = ""
 
     var body: some View {
-        // `body` reads only `phase` (to gate the overlay), not `statusLine`. The card observes
-        // `bootstrap` directly for the streamed status line — safe because it's composited in the
-        // ZStack below rather than layered over the split view's representable (see that comment).
-
         // The setup card is a sibling layer in this top-level ZStack — NOT an `.overlay` modifier
         // on the NavigationSplitView. On macOS the split view is backed by an AppKit NSSplitView
         // (a representable); content layered over it via `.overlay`/`.sheet` only repainted on a
@@ -39,9 +32,9 @@ struct ContentView: View {
         ZStack {
             mainNavigation
 
-            // `bootstrap.phase` is the single owned "is brew usable" state, so this overlay — up for
-            // the annex install *and* every broken outcome — is the only place a broken brew changes
-            // the UI. Nothing else branches on it (E1).
+            // `bootstrap.phase` is the single owned "is brew usable" state, so this overlay — up
+            // while no Homebrew is found — is the only place a missing brew changes the UI.
+            // Nothing else branches on it (E1).
             if caskManager.bootstrap.needsSetupOverlay {
                 setupOverlay
             }
@@ -55,20 +48,15 @@ struct ContentView: View {
     private var mainNavigation: some View {
         NavigationSplitView {
             SidebarView(selection: $selection)
-                .disabled(modifyingBrew)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216)
         } detail: {
             if !searchInput.isEmpty {
                 SearchView(query: $searchInput)
             } else if selection != nil {
-                DetailView(
-                    selection: $selection,
-                    modifyingBrew: $modifyingBrew
-                )
+                DetailView(selection: $selection)
             }
         }
-        // Re-runs on launch and whenever the install sheet's Retry / "use my own brew" escape
-        // hatch bumps `attempt` — bumping cancels any in-flight annex install.
+        // Re-runs on launch and whenever the status card's Retry bumps `attempt`.
         .task(id: caskManager.bootstrap.attempt) {
             await caskManager.bootstrapAndLoad()
         }
@@ -85,7 +73,7 @@ struct ContentView: View {
         }
     }
 
-    /// Non-dismissable "Setting up components…" modal. Passes the `bootstrap` object so the card
+    /// Non-dismissable "Homebrew not found" card. Passes the `bootstrap` object so the card
     /// observes it directly (see `ComponentsInstallView`).
     private var setupOverlay: some View {
         ZStack {

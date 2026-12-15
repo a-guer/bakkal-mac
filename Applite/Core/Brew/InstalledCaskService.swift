@@ -15,42 +15,45 @@ struct InstalledCaskService {
         category: String(describing: InstalledCaskService.self)
     )
 
-    /// Gets the list of installed casks
+    /// Gets the list of installed Keceli casks (`keceli/magaza/<token>`). Casks from every other
+    /// tap are dropped (`keceliKurulular`). `list --cask --full-name` names no cask, so it needs no
+    /// tap check.
     /// - Returns: A set of Cask IDs representing installed casks
     func getInstalledCasks() async throws -> Set<CaskId> {
-        let output = try await Shell.runBrewCommand(["list", "--cask", "--full-name"])
+        let output = try await Shell.runBrewCommand(BrewKomutu.liste())
 
         if output.isEmpty {
             logger.notice("No installed casks were found.")
         }
 
-        let caskIds = output
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .components(separatedBy: "\n")
-            .filter { !$0.isEmpty }
-
-        return Set(caskIds)
+        return Set(keceliKurulular(listeCiktisi: output))
     }
 
-    /// Gets the list of outdated casks
-    /// - Returns: A set of Cask IDs representing outdated casks
-    func getOutdatedCasks() async throws -> Set<CaskId> {
-        var arguments: [String] = ["outdated", "--cask", "-q"]
+    /// Gets the outdated casks among `installed` (full Keceli names, see `getInstalledCasks`).
+    ///
+    /// Runs `outdated --cask --json=v2 <installed>`; brew prints bare tokens there, which
+    /// `eskiCasklar` maps back only through the installed Keceli list. With named arguments brew
+    /// exits 1 whenever something is outdated, so exit 1 with a JSON body is a normal result.
+    /// - Returns: A set of full Cask IDs representing outdated casks
+    func getOutdatedCasks(installed: Set<CaskId>) async throws -> Set<CaskId> {
+        let kurulu = installed.filter(keceliMi).sorted()
+        guard !kurulu.isEmpty else { return [] }
 
-        let greedy = UserDefaults.standard.value(for: Preferences.greedyUpgrade)
+        let arguments = try BrewKomutu.eskiler(kurulu: kurulu)
+        try await MagazaIzni.denetle()
 
-        if greedy {
-            arguments.append("-g")
+        let output: String
+        do {
+            output = try await Shell.runBrewCommand(arguments)
+        } catch ShellError.nonZeroExit(_, 1, let partialOutput) where jsonKesiti(partialOutput) != nil {
+            output = partialOutput
         }
 
-        let output = try await Shell.runBrewCommand(arguments)
+        guard let json = jsonKesiti(output) else {
+            logger.error("outdated output contains no JSON")
+            return []
+        }
 
-        let caskIds = output
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .components(separatedBy: .newlines)
-            .filter({ !$0.isEmpty })                                        // Remove empty strings
-            .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })    // Trim whitespace
-
-        return Set(caskIds)
+        return Set(eskiCasklar(json: json, kurulu: kurulu).map(\.tamAd))
     }
 }

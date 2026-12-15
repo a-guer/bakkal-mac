@@ -62,12 +62,11 @@ final class CaskViewModelRegistry {
         updateFlag(\.isInstalled) { $0.matchesFullName(in: tokens) }
     }
 
-    /// Marks casks as outdated from `brew outdated --cask -q`, which prints **bare** tokens even for
-    /// tap casks. That's ambiguous across taps, so it's gated on `isInstalled`: only one of two
-    /// same-token casks can be the installed one, and installed state is reconciled first (see
-    /// `CaskManager.loadInstalledState`, which awaits `refreshInstalled` before `refreshOutdated`).
+    /// Marks casks as outdated from full Keceli names (`eskiCasklar` already mapped brew's bare
+    /// tokens through the installed list). Gated on `isInstalled`; installed state is reconciled
+    /// first (see `CaskManager.loadInstalledState`).
     func markOutdated(tokens: Set<CaskId>) {
-        updateFlag(\.isOutdated) { $0.isInstalled && $0.matchesBareToken(in: tokens) }
+        updateFlag(\.isOutdated) { $0.isInstalled && $0.matchesFullName(in: tokens) }
     }
 
     // MARK: - Computed Filtered Lists

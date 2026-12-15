@@ -60,15 +60,6 @@ struct CaskDatabaseService {
         }
     }
 
-    /// Fetches the most popular casks
-    func fetchPopularCasks(limit: Int = 50) async throws -> [CaskRecord] {
-        try await pool().read { db in
-            try CaskRecord.order(Column("downloadsIn365days").desc)
-                .limit(limit)
-                .fetchAll(db)
-        }
-    }
-
     /// Returns the count of all casks
     func caskCount() async throws -> Int {
         try await pool().read { db in
@@ -156,23 +147,6 @@ struct CaskDatabaseService {
     }
 
     // MARK: - Metadata
-
-    /// Checks whether a sync is needed based on the catalog update frequency preference.
-    /// A missing key falls back to `CatalogUpdateFrequency.default` (via the preference's
-    /// declared default) instead of being read as `0` (= `.everyAppLaunch`).
-    func shouldSync() async throws -> Bool {
-        let frequency = UserDefaults.standard.value(for: Preferences.catalogUpdateFrequency)
-
-        if frequency == .everyAppLaunch {
-            return true
-        }
-
-        guard let lastSync = try await getLastSyncDate() else {
-            return true
-        }
-
-        return Date().timeIntervalSince(lastSync) >= frequency.timeInterval
-    }
 
     /// Returns the last sync date from the metadata table
     func getLastSyncDate() async throws -> Date? {

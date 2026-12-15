@@ -7,7 +7,6 @@
 
 import SwiftUI
 import AppKit
-import Sparkle
 
 public enum ColorSchemePreference: String, CaseIterable, Identifiable, Sendable {
     case system
@@ -30,13 +29,6 @@ public enum ColorSchemePreference: String, CaseIterable, Identifiable, Sendable 
 
 /// Settings pane
 struct SettingsView: View {
-    let updater: UpdaterViewModel
-
-    /// This window's alert surface. Settings is its own scene, so it can't be served by the alert
-    /// `ContentView` presents — one manager per window, bound at that window's root (F5/P3-5).
-    /// Panes that trigger work owned by `CaskManager` hand this to it as the error surface.
-    @State private var alert = AlertManager()
-
     var body: some View {
         TabView {
             GeneralSettingsView()
@@ -44,33 +36,12 @@ struct SettingsView: View {
                     Label("General", systemImage: "gearshape")
                 }
 
-            BrewSettingsView(alert: alert)
+            BrewSettingsView()
                 .tabItem {
                     Label("Brew", systemImage: "mug")
                 }
-
-            UpdateSettingsView(updater: updater)
-                .tabItem {
-                    Label("Updates", systemImage: "arrow.clockwise")
-                }
-
-            ProxySettingsView()
-                .tabItem {
-                    Label("Proxy", systemImage: "network.badge.shield.half.filled")
-                }
-
-            MirrorsView()
-                .tabItem {
-                    Label("Mirrors", systemImage: "arrow.left.arrow.right")
-                }
-
-            UninstallView()
-                .tabItem {
-                    Label("Uninstall", systemImage: "trash")
-                }
         }
         .labelStyle(.titleAndIcon)
-        .alertManager(alert)
         .presentedWindowToolbarStyle(.expanded)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -84,13 +55,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView(
-        updater: UpdaterViewModel(
-            updater: SPUStandardUpdaterController(
-                startingUpdater: false,
-                updaterDelegate: nil,
-                userDriverDelegate: nil
-            ).updater
-        )
-    )
+    SettingsView()
 }

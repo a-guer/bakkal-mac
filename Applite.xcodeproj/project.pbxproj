@@ -10,7 +10,6 @@
 		413E60C02BBF0E5C00978F6A /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 413E60BF2BBF0E5C00978F6A /* Kingfisher */; };
 		413F87352D34109000D4BE10 /* ButtonKit in Frameworks */ = {isa = PBXBuildFile; productRef = 413F87342D34109000D4BE10 /* ButtonKit */; };
 		4189CE392937CD41009C836D /* Shimmer in Frameworks */ = {isa = PBXBuildFile; productRef = 4189CE382937CD41009C836D /* Shimmer */; };
-		41C8FA292A7A598B000BB9A2 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 41C8FA282A7A598B000BB9A2 /* Sparkle */; };
 		41D325452F3A297900E3FE1E /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 41D325442F3A297900E3FE1E /* GRDB */; };
 		BD7546572A868DA30083996B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = BD7546562A868DA30083996B /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
@@ -53,7 +52,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				413F87352D34109000D4BE10 /* ButtonKit in Frameworks */,
-				41C8FA292A7A598B000BB9A2 /* Sparkle in Frameworks */,
 				41D325452F3A297900E3FE1E /* GRDB in Frameworks */,
 				4189CE392937CD41009C836D /* Shimmer in Frameworks */,
 				413E60C02BBF0E5C00978F6A /* Kingfisher in Frameworks */,
@@ -102,7 +100,6 @@
 			name = Applite;
 			packageProductDependencies = (
 				4189CE382937CD41009C836D /* Shimmer */,
-				41C8FA282A7A598B000BB9A2 /* Sparkle */,
 				413E60BF2BBF0E5C00978F6A /* Kingfisher */,
 				413F87342D34109000D4BE10 /* ButtonKit */,
 				41D325442F3A297900E3FE1E /* GRDB */,
@@ -142,7 +139,6 @@
 			mainGroup = 414074E828DF53E80073EB22;
 			packageReferences = (
 				4189CE372937CD41009C836D /* XCRemoteSwiftPackageReference "SwiftUI-Shimmer" */,
-				41C8FA272A7A598B000BB9A2 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				413E60BE2BBF0E5C00978F6A /* XCRemoteSwiftPackageReference "Kingfisher" */,
 				413F87332D34109000D4BE10 /* XCRemoteSwiftPackageReference "ButtonKit" */,
 				41D325432F3A297900E3FE1E /* XCRemoteSwiftPackageReference "GRDB" */,
@@ -421,14 +417,6 @@
 				minimumVersion = 1.5.0;
 			};
 		};
-		41C8FA272A7A598B000BB9A2 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sparkle-project/Sparkle";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.9.0;
-			};
-		};
 		41D325432F3A297900E3FE1E /* XCRemoteSwiftPackageReference "GRDB" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/groue/GRDB.swift";
@@ -454,11 +442,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4189CE372937CD41009C836D /* XCRemoteSwiftPackageReference "SwiftUI-Shimmer" */;
 			productName = Shimmer;
-		};
-		41C8FA282A7A598B000BB9A2 /* Sparkle */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 41C8FA272A7A598B000BB9A2 /* XCRemoteSwiftPackageReference "Sparkle" */;
-			productName = Sparkle;
 		};
 		41D325442F3A297900E3FE1E /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;

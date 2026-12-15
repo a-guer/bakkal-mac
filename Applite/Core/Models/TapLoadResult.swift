@@ -7,10 +7,9 @@
 
 import Foundation
 
-/// A third-party tap with its resolved view models.
+/// The Keceli tap with its resolved view models.
 ///
-/// Same equality contract as `CategoryLoadResult`: include `casks` for SwiftUI updates,
-/// hash by `id` only.
+/// `==` includes `casks` so SwiftUI re-renders when the catalog is replaced; hash by `id` only.
 struct TapLoadResult {
     let id: String
     let casks: [CaskViewModel]

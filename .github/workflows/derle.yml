@@ -26,6 +26,11 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # Yalnız bilgi (continue-on-error): brew trust davranışının dökümü.
+      - name: brew trust keşfi
+        continue-on-error: true
+        run: betikler/guven-kesfi.sh
+
       - name: Çekirdek testleri (swift test)
         run: swift test
 
@@ -34,7 +39,28 @@ jobs:
       - name: Applite/Bakkal yalnız Foundation
         run: betikler/yalniz-foundation.sh Applite/Bakkal
 
+      # Kilit: "--cask" yalnız Applite/Bakkal (BrewKomutu) içinde geçer; Keceli dışı
+      # ağ adresi, Sparkle ve analitik izi kalmaz.
+      - name: Kilit
+        run: |
+          hata=0
+          disari=$(grep -rn '"--cask"' Applite --include=*.swift | grep -v '^Applite/Bakkal/' || true)
+          if [ -n "$disari" ]; then
+            echo "$disari" | head -40
+            echo "::error::\"--cask\" Applite/Bakkal dışında $(echo "$disari" | wc -l | tr -d ' ') yerde geçiyor"
+            hata=1
+          fi
+          yasak=$(grep -rEn 'formulae\.brew\.sh|jsdelivr|applite\.app|discord|github\.io|SUFeedURL|Sparkle' Applite || true)
+          if [ -n "$yasak" ]; then
+            echo "$yasak" | head -40
+            echo "::error::Applite altında yasak adres ya da Sparkle izi: $(echo "$yasak" | wc -l | tr -d ' ') satır"
+            hata=1
+          fi
+          [ "$hata" -eq 0 ] && echo "tamam: kilit temiz"
+          exit $hata
+
       - name: Uygulamayı derle (ad-hoc imza)
+        if: ${{ !cancelled() }}
         run: |
           xcodebuild -project Applite.xcodeproj -scheme Applite -configuration Release \
             -derivedDataPath yapi \
@@ -44,6 +70,7 @@ jobs:
             build
 
       - name: İmza, mimari ve Info.plist denetimi
+        if: ${{ !cancelled() }}
         run: |
           app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
@@ -64,6 +91,29 @@ jobs:
             esac
           done
           ditto -c -k --keepParent "$app" yapi/uygulama.zip
+
+      - name: Sparkle'sız ve yasak dizesiz .app
+        if: ${{ !cancelled() }}
+        run: |
+          app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          hata=0
+          if [ -e "$app/Contents/Frameworks/Sparkle.framework" ] || find "$app" -name 'Sparkle*' | grep -q .; then
+            find "$app" -name 'Sparkle*'
+            echo "::error::.app içinde Sparkle var"
+            hata=1
+          fi
+          if strings -a "$app/Contents/MacOS/$exe" | grep -E 'formulae\.brew\.sh|jsdelivr'; then
+            echo "::error::ikilide formulae.brew.sh ya da jsdelivr var"
+            hata=1
+          fi
+          if grep -rlaE 'formulae\.brew\.sh|jsdelivr' "$app"; then
+            echo "::error::.app dosyalarında formulae.brew.sh ya da jsdelivr var"
+            hata=1
+          fi
+          ls "$app/Contents/Frameworks" 2>/dev/null || echo "(Frameworks klasörü yok)"
+          [ "$hata" -eq 0 ] && echo "tamam: Sparkle yok, yasak dize yok"
+          exit $hata
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

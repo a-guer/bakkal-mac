@@ -31,7 +31,7 @@ struct DownloadButton: View {
         }
         .cardActionPill()
         .disabled(cask.warning?.isDisabled ?? false)
-        .alert(cask.warning?.title ?? "", isPresented: $showCaveatsAndWarnings) {
+        .alert(cask.warning?.title ?? "Uyarı", isPresented: $showCaveatsAndWarnings) {
             Button("Yine de yükle") {
                 caskManager.install(cask)
             }

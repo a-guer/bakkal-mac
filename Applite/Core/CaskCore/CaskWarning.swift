@@ -14,9 +14,9 @@ enum CaskWarning: Codable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .hasCaveat: return "App has Caveats"
-        case .deprecated: return "App is Deprecated"
-        case .disabled: return "App is Disabled"
+        case .hasCaveat: return "Bu uygulamanın kurulum notları var"
+        case .deprecated: return "Uygulama artık desteklenmiyor"
+        case .disabled: return "Uygulama devre dışı"
         }
     }
 

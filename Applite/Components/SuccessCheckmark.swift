@@ -40,7 +40,7 @@ struct SuccessCheckmark: View {
         }
         .frame(width: 30, height: 30)
         .accessibilityElement()
-        .accessibilityLabel(Text("Done", comment: "Accessibility label for the success checkmark"))
+        .accessibilityLabel(Text("Tamamlandı", comment: "Accessibility label for the success checkmark"))
         .onAppear {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
                 discScale = 1

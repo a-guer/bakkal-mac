@@ -14,7 +14,7 @@ func remark(title: LocalizedStringKey, color: Color, message: LocalizedStringKey
         .foregroundStyle(color)
         .fontWeight(.bold)
     +
-    Text(": ")
+    Text(verbatim: ": ")
         .foregroundStyle(color)
         .fontWeight(.bold)
     +

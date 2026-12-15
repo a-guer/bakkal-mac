@@ -54,5 +54,5 @@ struct ErrorWindowView: View {
 }
 
 #Preview {
-    ErrorWindowView(errorString: "Error: This is just an example")
+    ErrorWindowView(errorString: "Hata: örnek terminal çıktısı")
 }

@@ -361,7 +361,7 @@ enum Shell {
                             throwing: ShellError.nonZeroExit(
                                 command: displayCommand,
                                 exitCode: task.terminationStatus,
-                                output: "n/a (streamed output)"
+                                output: "(çıktı canlı olarak gösterildi)"
                             )
                         )
                     } else {
@@ -377,7 +377,7 @@ enum Shell {
                             continuation.finish(throwing: ShellError.nonZeroExit(
                                 command: displayCommand,
                                 exitCode: task.terminationStatus,
-                                output: "n/a (streamed output)"
+                                output: "(çıktı canlı olarak gösterildi)"
                             ))
                         } else {
                             continuation.finish()

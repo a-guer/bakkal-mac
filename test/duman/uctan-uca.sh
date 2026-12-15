@@ -338,15 +338,19 @@ else
     tail -12 "$GUNLUK/ikinci-install.txt" | sed -e "s#$KOK#<fikstür>#g" -e 's/^/      /'
 fi
 ORNEK_IZI=$(shasum -a 256 /Applications/Ornek.app/Contents/Info.plist 2>/dev/null | cut -d' ' -f1)
-ac a4c-baska-kaynak BAKKAL_SAYFA=magaza BAKKAL_EYLEM=kur:ornek
-bekle_dogrula 120 '^eylem-bitti:' "eylem bitti"
-bekle_satir 10 '^baska-kaynak-notu: '
+# Önce yalnız açılış: kartta Yükle yerine not (ekran görüntüsü). Sonra kanca ile kurma denenir.
+ac a4c-baska-kaynak-kart BAKKAL_SAYFA=magaza
+bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
+bekle_dogrula 15 '^baska-kaynak-notu: keceli/magaza/ornek$' "kartta not göründü (Yükle yerine)"
 EKRAN_BEKLE=1.5 ekran baska-kaynak
 kapat
 tani_goster
 dogrula "baska-kaynak: keceli/magaza/ornek" grep -qx 'baska-kaynak: keceli/magaza/ornek' "$LOG"
-dogrula "kartta not göründü (Yükle yerine)" grep -qx 'baska-kaynak-notu: keceli/magaza/ornek' "$LOG"
 dogrula "kurulu: listesinde keceli ornek yok" bash -c "! grep -qx 'kurulu: keceli/magaza/ornek' '$LOG'"
+ac a4c-baska-kaynak-kur BAKKAL_SAYFA=magaza BAKKAL_EYLEM=kur:ornek
+bekle_dogrula 120 '^eylem-bitti:' "eylem bitti"
+kapat
+tani_goster
 dogrula "eylem-bitti: kur:ornek basarisiz (reddedildi)" grep -qx 'eylem-bitti: kur:ornek basarisiz' "$LOG"
 dogrula "Türkçe ret iletisi" grep -qx "hata-iletisi: keceli/magaza/ornek Ornek bu Mac'e başka bir kaynaktan kurulmuş. Bakkal onun üstüne yüklemez." "$LOG"
 dogrula "$IKINCI/ornek hâlâ kurulu, keceli ornek kurulmadı" \

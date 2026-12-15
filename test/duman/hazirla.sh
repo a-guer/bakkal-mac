@@ -5,6 +5,10 @@
 #
 #   hazirla.sh kur <dizin>              fikstürü kurar, sunucuyu başlatır, <dizin>/ortam'ı yazar
 #   hazirla.sh yayinla <dizin> <sürüm>  Casks/ornek.rb'yi <sürüm>'e çeker, commit'ler, sunucuya iter
+#   hazirla.sh bakkal <dizin> <Bakkal-<sürüm>.dmg>
+#                                       dmg'yi sunucuya koyar, Casks/bakkal.rb'yi mağaza biçiminde
+#                                       (keceli-magaza uygulamalar/bakkal.toml → magaza/cask.py)
+#                                       yazar, commit'ler, sunucuya iter
 #   hazirla.sh durdur <dizin>           HTTP sunucusunu durdurur
 #
 # Sunucu kökü <dizin>/sunucu:
@@ -60,6 +64,57 @@ cask "ornek" do
   zap trash: "~/Library/Preferences/test.bakkal.ornek.plist"
 end
 CASK
+}
+
+# Mağazanın bakkal cask'ı, harfi harfine (keceli-magaza: cask_yaz(bakkal.toml)). `uninstall quit:`
+# yok: Bakkal kendini günceller, brew onu kapatırsa yükseltmeyi başlatan süreç işini yarıda keser.
+bakkal_cask_yaz() { # <sürüm> <sha256> <kök>
+    cat <<CASK
+cask "bakkal" do
+  version "$1"
+  sha256 "$2"
+
+  url "$3/mac/bakkal/Bakkal-$1.dmg"
+  name "Bakkal"
+  desc "Keceli Mağaza uygulamalarını kurar, günceller ve kaldırır"
+  homepage "$3/"
+
+  depends_on macos: :sonoma
+
+  app "Bakkal.app"
+
+  postflight_steps do
+    run "/usr/bin/xattr",
+        args:           ["-dr", "com.apple.quarantine", "{{appdir}}/Bakkal.app"],
+        writable_paths: ["Bakkal.app"],
+        writable_base:  :appdir
+  end
+
+  zap trash: [
+    "~/Library/Application Support/Bakkal",
+    "~/Library/Preferences/com.kecelikelam.bakkal.plist",
+    "~/Library/Caches/com.kecelikelam.bakkal",
+  ]
+end
+CASK
+}
+
+bakkal_yayinla() { # <Bakkal-<sürüm>.dmg>
+    # shellcheck source=/dev/null
+    source "$D/ortam"
+    local dmg=$1 ad surum sha
+    ad=$(basename "$dmg")
+    [[ $ad =~ ^Bakkal-([0-9]+(\.[0-9]+)+)\.dmg$ ]] || { echo "dmg adı Bakkal-<sürüm>.dmg değil: $ad" >&2; exit 2; }
+    surum=${BASH_REMATCH[1]}
+    mkdir -p "$D/sunucu/mac/bakkal"
+    cp "$dmg" "$D/sunucu/mac/bakkal/$ad"
+    sha=$(shasum -a 256 "$D/sunucu/mac/bakkal/$ad" | cut -d' ' -f1)
+    bakkal_cask_yaz "$surum" "$sha" "$KOK" >"$D/kaynak/Casks/bakkal.rb"
+    gitk -C "$D/kaynak" add -A
+    gitk -C "$D/kaynak" commit -qm "bakkal $surum"
+    gitk -C "$D/kaynak" push -q "$D/sunucu/homebrew-magaza.git" main
+    git -C "$D/sunucu/homebrew-magaza.git" update-server-info
+    echo "yayınlandı: bakkal $surum ($(git -C "$D/kaynak" rev-parse --short HEAD))"
 }
 
 yayinla() { # <sürüm>
@@ -155,6 +210,9 @@ CASK
     ;;
 yayinla)
     yayinla "${3:?sürüm}"
+    ;;
+bakkal)
+    bakkal_yayinla "${3:?Bakkal-<sürüm>.dmg}"
     ;;
 durdur)
     # shellcheck source=/dev/null

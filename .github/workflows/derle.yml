@@ -139,6 +139,8 @@ jobs:
           esit CFBundleExecutable "$(oku CFBundleExecutable)" Bakkal
           esit CFBundleDisplayName "$(oku CFBundleDisplayName)" Bakkal
           esit CFBundleDevelopmentRegion "$(oku CFBundleDevelopmentRegion)" tr
+          # Mağaza cask'ı `depends_on macos: :sonoma` der (keceli-magaza uygulamalar/bakkal.toml).
+          esit LSMinimumSystemVersion "$(oku LSMinimumSystemVersion)" 14.0
           esit NSHumanReadableCopyright "$(oku NSHumanReadableCopyright)" "© 2026 Keceli; Applite © Milán Várady"
           lproj=$(cd "$app/Contents/Resources" && ls -d -- *.lproj 2>/dev/null | sort | paste -sd' ' -)
           echo ".lproj: ${lproj:-(yok)}"
@@ -205,6 +207,24 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      # Mağazaya giden dmg: Bakkal.app ve /Applications kısayolu, HFS+ UDZO (betikler/dmg.sh).
+      - name: dmg
+        if: ${{ !cancelled() }}
+        run: |
+          app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+          dmg=$(betikler/dmg.sh "$app" yapi | tail -1)
+          ls -l "$dmg"
+          shasum -a 256 "$dmg"
+          hdiutil imageinfo "$dmg" | grep -E '^(Format|Partition Information|Checksum Type)|partition-hint' | head -8 || true
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: bakkal-dmg
+          path: yapi/Bakkal-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
       # Uçtan uca duman testi: koşucunun IP'sinde düz HTTP tap'i (test/duman/hazirla.sh), uygulamanın
       # kendisi açılır; kur, güncelle (Bakkal'ın kendi tap tazelemesiyle), kaldır, ağ (lsof),
       # mağaza ulaşılamıyor; ekran görüntüleri yapi/ekran altında.
@@ -215,6 +235,18 @@ jobs:
           app=$(find yapi/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
           test/duman/kosu.sh "$app" yapi
+
+      # Cask uçtan uca: dmg mağaza biçimindeki `bakkal` cask'ıyla koşucunun HTTP tap'inde yayımlanır,
+      # brew install --cask, /Applications'tan açılış (katalog), kendini güncelleme turu (daha
+      # yüksek sürümlü ikinci dmg, yeniden başlatma çubuğu, eski süreç çıkar, yeni sürüm açılır),
+      # brew uninstall --cask.
+      - name: Cask uçtan uca
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: |
+          dmg=$(find yapi -maxdepth 1 -name 'Bakkal-*.dmg' -print -quit)
+          test -n "$dmg"
+          test/duman/uctan-uca.sh "$dmg" yapi
 
       # Xcode'un koddan çıkardığı dizeler: tr xliff'inde hedefsiz trans-unit yok, her dize
       # katalogda çevrili. Ayrı türetilmiş veriyle derler; duman testinin .app'ine dokunmaz.
@@ -249,4 +281,5 @@ jobs:
           path: |
             yapi/ekran
             yapi/duman
+            yapi/uctan-uca
           if-no-files-found: warn

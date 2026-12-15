@@ -39,16 +39,19 @@ struct AppView: View {
     @State var showingBatchStopInfo = false
 
     /// App view dimensions, and spacing
-    public static let dimensions: (width: CGFloat, height: CGFloat, spacing: CGFloat) = (width: 320, height: 80, spacing: 20)
+    /// 340 wide (upstream 320): room for a two-line description beside the pill; two columns still
+    /// fit the 970 pt minimum window.
+    public static let dimensions: (width: CGFloat, height: CGFloat, spacing: CGFloat) = (width: 340, height: 80, spacing: 20)
 
     var body: some View {
         HStack {
-            // The name/description column is offered the card's width after the buttons (which
-            // keep their natural size), so descriptions don't wrap in a narrow column.
+            // The buttons keep their natural width (a pill never collapses into its icon); the
+            // name/description column takes all the rest of the card (no gap before the buttons).
             IconAndDescriptionView(cask: cask)
-                .layoutPriority(1)
             IconsAndWarnings(cask: cask)
+                .fixedSize(horizontal: true, vertical: false)
             actionsView
+                .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(.plain)
         .frame(width: Self.dimensions.width, height: Self.dimensions.height)

@@ -72,10 +72,11 @@ final class CaskDataLoader {
     /// Re-queries brew CLI for installed Keceli casks, ensures view models exist for each,
     /// and marks them installed in the registry.
     func refreshInstalled() async throws {
-        let tokens = try await installedService.getInstalledCasks()
+        let (tokens, baskaKaynaktan) = try await installedService.getInstalledCasks()
         let records = try await dbService.fetchCasks(forTokens: Array(tokens))
         _ = registry.viewModels(for: records)
         registry.markInstalled(tokens: tokens)
+        registry.markBaskaKaynaktan(tokens: baskaKaynaktan)
     }
 
     /// Re-queries brew CLI for outdated Keceli casks, ensures view models exist for each,
@@ -96,6 +97,7 @@ final class CaskDataLoader {
     func resetInstalledState() {
         registry.markInstalled(tokens: [])
         registry.markOutdated(tokens: [])
+        registry.markBaskaKaynaktan(tokens: [])
     }
 
     // MARK: - Sync

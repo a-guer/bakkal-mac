@@ -15,18 +15,20 @@ struct InstalledCaskService {
         category: String(describing: InstalledCaskService.self)
     )
 
-    /// Gets the list of installed Keceli casks (`keceli/magaza/<token>`). Casks from every other
-    /// tap are dropped (`keceliKurulular`). `list --cask --full-name` names no cask, so it needs no
-    /// tap check.
-    /// - Returns: A set of Cask IDs representing installed casks
-    func getInstalledCasks() async throws -> Set<CaskId> {
+    /// Gets the installed Keceli casks (`keceli/magaza/<token>`) from one `list --cask --full-name`
+    /// (it names no cask, so it needs no tap check). Casks from every other tap are not Keceli's
+    /// (`keceliKurulular`); a Keceli token installed from another source is reported separately
+    /// (`baskaKaynaktanKurulular`) so its card doesn't offer an Install that would `--force` over
+    /// the other one.
+    /// - Returns: installed Keceli full names, and Keceli full names whose token another source holds
+    func getInstalledCasks() async throws -> (keceli: Set<CaskId>, baskaKaynaktan: Set<CaskId>) {
         let output = try await Shell.runBrewCommand(BrewKomutu.liste())
 
         if output.isEmpty {
             logger.notice("No installed casks were found.")
         }
 
-        return Set(keceliKurulular(listeCiktisi: output))
+        return (Set(keceliKurulular(listeCiktisi: output)), baskaKaynaktanKurulular(listeCiktisi: output))
     }
 
     /// Gets the outdated casks among `installed` (full Keceli names, see `getInstalledCasks`).

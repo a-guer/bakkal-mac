@@ -216,13 +216,15 @@ struct AppView: View {
         case .installAndManage:
             if cask.isInstalled && kendisi {
                 // The running app: no "Aç" (it is already open), no uninstall from inside itself.
-                Label("Bu uygulama", systemImage: "checkmark.circle.fill")
-                    .labelStyle(.titleAndIcon)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
+                // Stacked and small, so the description keeps its two lines beside it.
+                durumNotu(Text("Bu uygulama"), simge: "checkmark.circle.fill")
             } else if cask.isInstalled {
                 OpenButton(cask: cask)
+            } else if cask.baskaKaynaktanKurulu {
+                // Same token installed from another source: Install would `--force` over it.
+                durumNotu(Text("Başka bir kaynaktan kurulu"), simge: "exclamationmark.circle")
+                    .help("Bu uygulama bu Mac'e Keceli Mağaza dışından kurulmuş. Bakkal onun üstüne yüklemez.")
+                    .onAppear { DenemeModu.tani("baska-kaynak-notu: \(cask.fullToken)") }
             } else {
                 DownloadButton(cask: cask)
             }
@@ -237,6 +239,21 @@ struct AppView: View {
 
             optionsMenuButton
         }
+    }
+
+    /// A small stacked status in place of the card's action button (icon over a short caption).
+    private func durumNotu(_ metin: Text, simge: String) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: simge)
+                .font(.system(size: 14))
+            metin
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(maxWidth: 92)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.secondary)
     }
 
     private var successCheckmark: some View {

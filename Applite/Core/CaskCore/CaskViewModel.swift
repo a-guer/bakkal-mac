@@ -28,6 +28,10 @@ final class CaskViewModel {
     /// Whether the cask has an update available
     var isOutdated: Bool = false
 
+    /// The same token is installed from another source (the official repo or another tap), not
+    /// from Keceli: the card offers no Install (`--force` would overwrite the other app).
+    var baskaKaynaktanKurulu: Bool = false
+
     /// Progress state when installing, updating, or uninstalling
     var progressState: CaskProgressState = .idle
 

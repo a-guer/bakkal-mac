@@ -10,6 +10,27 @@ func keceliKurulular(listeCiktisi: String) -> [String] {
         .filter(keceliMi)
 }
 
+/// `brew list --cask --full-name` çıktısında Keceli'den değil de başka bir kaynaktan kurulu olan
+/// token'ların Keceli tam adları: resmî depo çıplak adla (`plaatje`), başka tap tam adla
+/// (`baska/dukkan/ornek`) görünür. Caskroom token'la anahtarlandığı için aynı token'lı Keceli
+/// cask'ı "kurulu değil" görünür; Bakkal onu kurmayı önermemeli (`BrewKomutu.kur` `--force` ile
+/// öbürünün üstüne yazardı). Adı `keceliMi`'den geçmeyen token'lar atılır.
+func baskaKaynaktanKurulular(listeCiktisi: String) -> Set<String> {
+    let satirlar = listeCiktisi
+        .split(whereSeparator: \.isNewline)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+    let keceli = Set(satirlar.filter(keceliMi))
+    var sonuc = Set<String>()
+    for satir in satirlar where !keceliMi(satir) && !satir.hasPrefix(KeceliMagaza.onek) {
+        let parcalar = satir.split(separator: "/", omittingEmptySubsequences: false)
+        guard parcalar.count == 1 || parcalar.count == 3, let token = parcalar.last else { continue }
+        let tamAd = KeceliMagaza.onek + token
+        if keceliMi(tamAd), !keceli.contains(tamAd) { sonuc.insert(tamAd) }
+    }
+    return sonuc
+}
+
 /// brew çıktısındaki JSON gövdesi: ilk `[` ya da `{`'dan, ona uyan son `]` ya
 /// da `}`'ye kadar. brew JSON'un önüne ve ardına uyarı satırları yazabilir
 /// (çıkış birleşik stdout+stderr okunur). JSON yoksa `nil`; içerik denetlenmez.

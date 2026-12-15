@@ -356,6 +356,7 @@ final class CaskManager {
         guard DenemeModu.ayar.tani else { return }
         for vm in installedViewModels { DenemeModu.tani("kurulu: \(vm.fullToken)") }
         for vm in outdatedViewModels { DenemeModu.tani("eski: \(vm.fullToken)") }
+        for vm in registry.baskaKaynaktanViewModels { DenemeModu.tani("baska-kaynak: \(vm.fullToken)") }
     }
 
     // MARK: - Trust

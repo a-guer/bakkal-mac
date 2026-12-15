@@ -15,6 +15,9 @@ enum KomutHatasi: Error, Equatable {
     /// Komuttan hemen önce okunan tap durumu `komutIzinli` değil: tap kurulu
     /// değil ya da remote'u mağaza adresi değil. brew çalıştırılmadı.
     case tapIzinsiz
+    /// Aynı token bu Mac'e başka bir kaynaktan (resmî depo ya da başka tap) kurulu: `kur`
+    /// `--force` ile onun üstüne yazardı. Değer uygulamanın görünen adı.
+    case baskaKaynaktan(String)
 }
 
 extension KomutHatasi: LocalizedError {
@@ -28,6 +31,8 @@ extension KomutHatasi: LocalizedError {
         case .tapIzinsiz:
             "Keceli Mağaza bu Mac'te tanımlı değil ya da adresi bir mağaza adresi değil. "
                 + "Bakkal güvenlik için bu işlemi yapmadı."
+        case .baskaKaynaktan(let ad):
+            "\(ad) bu Mac'e başka bir kaynaktan kurulmuş. Bakkal onun üstüne yüklemez."
         }
     }
 }

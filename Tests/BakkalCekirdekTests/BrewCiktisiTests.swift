@@ -107,3 +107,49 @@ struct JsonKesitiTests {
         #expect(jsonKesiti(metin) == nil)
     }
 }
+
+/// Keceli'de de bulunan bir token başka bir kaynaktan (resmî depo: çıplak ad; başka tap: tam ad)
+/// kuruluysa Bakkal onu kurmayı önermez: `BrewKomutu.kur` `--force` ile öbürünün üstüne yazardı.
+@Suite("Başka kaynaktan kurulu")
+struct BaskaKaynaktanTests {
+    @Test("çıplak ad ve başka tap → aynı token'ın Keceli tam adı")
+    func eslenir() {
+        let cikti = """
+        firefox
+        plaatje
+        baska/dukkan/ornek
+        keceli/magaza/okur
+          homebrew/cask/inkpot\u{20}
+
+        """
+        #expect(baskaKaynaktanKurulular(listeCiktisi: cikti)
+                == ["keceli/magaza/firefox", "keceli/magaza/plaatje", "keceli/magaza/ornek", "keceli/magaza/inkpot"])
+    }
+
+    @Test("Keceli'nin kendi kurulumları ve geçersiz adlar dahil edilmez")
+    func keceliVeGecersiz() {
+        let cikti = """
+        keceli/magaza/plaatje
+        Plaatje
+        baska/dukkan/../x
+        a/b/c/d
+        baska/dukkan/
+        """
+        #expect(baskaKaynaktanKurulular(listeCiktisi: cikti) == [])
+        #expect(baskaKaynaktanKurulular(listeCiktisi: "") == [])
+    }
+
+    @Test("aynı token hem Keceli'den hem başka yerden görünürse Keceli sayılır")
+    func ikisiBirden() {
+        #expect(baskaKaynaktanKurulular(listeCiktisi: "keceli/magaza/ornek\nbaska/dukkan/ornek") == [])
+    }
+}
+
+@Suite("Başka kaynak reddi")
+struct BaskaKaynakReddiTests {
+    @Test("Türkçe, adı söyler, adres içermez")
+    func metin() {
+        let metin = KomutHatasi.baskaKaynaktan("Plaatje").localizedDescription
+        #expect(metin == "Plaatje bu Mac'e başka bir kaynaktan kurulmuş. Bakkal onun üstüne yüklemez.")
+    }
+}

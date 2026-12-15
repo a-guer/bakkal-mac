@@ -376,6 +376,16 @@
         }
       }
     },
+    "Başka bir kaynaktan kurulu" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir kaynaktan kurulu"
+          }
+        }
+      }
+    },
     "Bildirimler" : {
       "localizations" : {
         "tr" : {
@@ -413,6 +423,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu uygulama"
+          }
+        }
+      }
+    },
+    "Bu uygulama bu Mac'e Keceli Mağaza dışından kurulmuş. Bakkal onun üstüne yüklemez." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulama bu Mac'e Keceli Mağaza dışından kurulmuş. Bakkal onun üstüne yüklemez."
           }
         }
       }
@@ -700,6 +720,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Homebrew bulunamadı"
+          }
+        }
+      }
+    },
+    "Homebrew işlemi tamamlayamadı. Ayrıntılar uygulama kartındaki terminal çıktısında." : {
+      "comment" : "Failure message when brew exited without a recognisable error line",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew işlemi tamamlayamadı. Ayrıntılar uygulama kartındaki terminal çıktısında."
           }
         }
       }

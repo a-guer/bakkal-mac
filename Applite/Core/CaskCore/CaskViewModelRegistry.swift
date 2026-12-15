@@ -74,12 +74,25 @@ final class CaskViewModelRegistry {
         updateFlag(\.isOutdated) { $0.isInstalled && $0.matchesFullName(in: tokens) }
     }
 
+    /// Marks Keceli casks whose token is installed from another source (`baskaKaynaktanKurulular`).
+    /// Gated on not being installed from Keceli itself.
+    func markBaskaKaynaktan(tokens: Set<CaskId>) {
+        updateFlag(\.baskaKaynaktanKurulu) { !$0.isInstalled && $0.matchesFullName(in: tokens) }
+    }
+
     // MARK: - Computed Filtered Lists
 
     /// All currently installed view models, sorted by name
     var installedViewModels: [CaskViewModel] {
         viewModelsByFullToken.values
             .filter(\.isInstalled)
+            .sorted()
+    }
+
+    /// Keceli casks whose token another source holds, sorted by name
+    var baskaKaynaktanViewModels: [CaskViewModel] {
+        viewModelsByFullToken.values
+            .filter(\.baskaKaynaktanKurulu)
             .sorted()
     }
 

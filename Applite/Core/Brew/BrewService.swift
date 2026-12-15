@@ -93,6 +93,20 @@ final class BrewService {
         return runTask(for: vm) {
             Self.logger.info("Cask \"\(vm.token)\" installation started")
 
+            // The token is installed from another source: `kur` passes --force and would overwrite
+            // that app. The card offers no Install; this guards every other path.
+            if vm.baskaKaynaktanKurulu {
+                let red = KomutHatasi.baskaKaynaktan(vm.name)
+                await self.showFailure(
+                    for: vm,
+                    error: red,
+                    output: red.localizedDescription,
+                    failureTitle: String(localized: "\(vm.name) yüklenemedi", comment: "Install failure notification title"),
+                    failureMessage: red.localizedDescription
+                )
+                return
+            }
+
             // Setup progress
             vm.progressState = .busy(withTask: "")
 
@@ -258,7 +272,8 @@ final class BrewService {
     /// per-cask concurrent approach; brew downloads them concurrently, so it stays fast, and
     /// its per-cask output drives each card's progress (see `runBatchOperation`).
     func installAll(_ vms: [CaskViewModel]) {
-        runBatch(vms, kind: .install)
+        // Never `--force` over a same-token app from another source (see `install`).
+        runBatch(vms.filter { !$0.baskaKaynaktanKurulu }, kind: .install)
     }
 
     /// Updates many casks as ONE `brew upgrade --cask <all>` process (see `installAll`).

@@ -9,7 +9,7 @@ Applite is a native macOS GUI application for Homebrew Casks, designed as an "ap
 - **Language**: Swift with SwiftUI (`@Observable`, `@MainActor`, async/await)
 - **Platform**: macOS 14+ (Apple Silicon and Intel)
 - **Build System**: Xcode with Swift Package Manager for dependencies. Uses Xcode 16+ **file-system synchronized groups** (folder-based project): the on-disk folder structure *is* the project structure. Adding, removing, moving, or renaming source files needs **no `project.pbxproj` edits** — just change the files on disk and Xcode picks them up automatically. Do not hand-edit the pbxproj for file management.
-- **Database**: GRDB.swift (SQLite) at `~/Library/Application Support/Applite/casks.sqlite`
+- **Database**: GRDB.swift (SQLite) at `~/Library/Application Support/Bakkal/casks.sqlite` (Bakkal fork: `VeriYolu`)
 
 ## Build & Run
 

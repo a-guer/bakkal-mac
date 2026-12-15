@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "414074F028DF53E80073EB22"
-               BuildableName = "Applite.app"
+               BuildableName = "Bakkal.app"
                BlueprintName = "Applite"
                ReferencedContainer = "container:Applite.xcodeproj">
             </BuildableReference>
@@ -45,7 +45,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "414074F028DF53E80073EB22"
-            BuildableName = "Applite.app"
+            BuildableName = "Bakkal.app"
             BlueprintName = "Applite"
             ReferencedContainer = "container:Applite.xcodeproj">
          </BuildableReference>
@@ -62,7 +62,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "414074F028DF53E80073EB22"
-            BuildableName = "Applite.app"
+            BuildableName = "Bakkal.app"
             BlueprintName = "Applite"
             ReferencedContainer = "container:Applite.xcodeproj">
          </BuildableReference>

@@ -8,12 +8,13 @@
 import Foundation
 
 enum AppPaths {
-    static let applicationSupport: URL = URL
-        .applicationSupportDirectory
-        .appending(path: "Applite", directoryHint: .isDirectory)
-    
-    static let database = Self.applicationSupport
-        .appending(path: "casks.sqlite")
+    /// `~/Library/Application Support/Bakkal` (`VeriYolu`): Applite's own folder is never touched.
+    static let applicationSupport: URL = VeriYolu.klasor(applicationSupport: .applicationSupportDirectory)
+
+    static let database = VeriYolu.veritabani(applicationSupport: .applicationSupportDirectory)
+
+    /// The askpass dialog's icon; `askpass.js` computes the same path.
+    static let parolaSimgesi = VeriYolu.parolaSimgesi(applicationSupport: .applicationSupportDirectory)
 
     static func createApplicationSupportIfNeeded() throws {
         try FileManager.default.createDirectory(

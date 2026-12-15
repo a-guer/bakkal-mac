@@ -1,48 +1,47 @@
 #!/usr/bin/env osascript -l JavaScript
 //
-// Applite askpass helper.
+// Bakkal parola yardımcısı (askpass).
 //
-// Invoked by `sudo -A` (via the SUDO_ASKPASS env var set in Shell.swift) whenever a
-// brew operation needs elevated privileges. It shows a password dialog and prints
-// what the user types to stdout for sudo.
+// Bir brew işlemi yönetici yetkisi istediğinde `sudo -A` tarafından çağrılır (SUDO_ASKPASS
+// ortam değişkeni Shell.swift'te kurulur). Parola penceresini gösterir, yazılanı sudo için
+// standart çıktıya basar.
 //
-// The user types directly into this dialog, so the password never passes through
-// Applite's own memory, arguments, or disk — it goes straight from here to sudo.
+// Kullanıcı parolayı doğrudan bu pencereye yazar; parola uygulamanın belleğinden, argümanlarından
+// ya da diskinden geçmez, buradan doğrudan sudo'ya gider.
 //
-// The dialog shows Applite's icon so it's clear which app is asking. Applite writes
-// its icon to its Application Support folder (see AskpassIcon.swift); we recompute
-// that path here rather than reading an env var, because sudo sanitizes the askpass
-// helper's environment. If the icon is missing for any reason we fall back to the
-// system caution icon.
+// Hangi uygulamanın sorduğu belli olsun diye pencere Bakkal'ın simgesini gösterir. Bakkal
+// simgesini Application Support klasörüne yazar (AskpassIcon.swift, VeriYolu); yol burada yeniden
+// hesaplanır, çünkü sudo yardımcının ortamını temizler. Simge yoksa sistemin uyarı simgesi çıkar.
 
-ObjC.import('stdlib')      // for $.exit
-ObjC.import('Foundation')  // for the path + file-existence lookups below
+ObjC.import('stdlib')      // $.exit
+ObjC.import('Foundation')  // yol ve dosya varlığı
 
 const app = Application.currentApplication()
 app.includeStandardAdditions = true
 
 const appSupport = $.NSSearchPathForDirectoriesInDomains($.NSApplicationSupportDirectory, $.NSUserDomainMask, true).js[0].js
-const iconPath = appSupport + '/Applite/prompt-icon.png'
+const iconPath = appSupport + '/Bakkal/prompt-icon.png'
 const iconExists = $.NSFileManager.defaultManager.fileExistsAtPath(iconPath)
 
 const options = {
+  withTitle: 'Bakkal',
   defaultAnswer: '',
-  buttons: ['Cancel', 'OK'],
-  defaultButton: 'OK',
+  buttons: ['Vazgeç', 'Tamam'],
+  defaultButton: 'Tamam',
+  cancelButton: 'Vazgeç',
   hiddenAnswer: true,
   withIcon: iconExists ? Path(iconPath) : 'caution',
 }
 
 try {
   const result = app.displayDialog(
-    'Applite needs administrator privileges to continue.\n\nEnter your login password to allow it:',
+    'Bakkal\'ın devam etmesi için yönetici izni gerekiyor.\n\nİzin vermek için Mac\'inizin giriş parolasını girin:',
     options
   )
-  // Only reached when the user confirms — a button titled "Cancel" (and Esc) throws
-  // instead of returning. The result is the script's stdout, which sudo reads.
+  // Yalnız kullanıcı onaylarsa buraya gelinir: cancelButton ("Vazgeç") ve Esc hata fırlatır.
+  // Dönen değer betiğin standart çıktısıdır; sudo onu okur.
   result.textReturned
 } catch (e) {
-  // User cancelled — exit non-zero so sudo aborts instead of retrying with a blank
-  // password.
+  // Vazgeçildi: sıfırdan farklı çıkış, sudo boş parolayla yeniden denemek yerine durur.
   $.exit(255)
 }

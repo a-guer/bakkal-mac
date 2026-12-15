@@ -8,16 +8,16 @@
 import AppKit
 import OSLog
 
-/// Writes Applite's app icon to its Application Support folder so the askpass dialog
+/// Writes Bakkal's app icon to its Application Support folder so the askpass dialog
 /// (`askpass.js`) can display it — making it clear which app is requesting the
 /// password. The dialog runs in a separate `osascript` process and can't reach
-/// Applite's bundle, so we hand it the icon via this file instead.
+/// Bakkal's bundle, so we hand it the icon via this file instead.
 enum AskpassIcon {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "AskpassIcon")
 
     /// Location the icon is written to. Must match the path `askpass.js` computes
-    /// (Application Support → `Applite/prompt-icon.png`).
-    static let iconURL = AppPaths.applicationSupport.appending(path: "prompt-icon.png")
+    /// (Application Support → `Bakkal/prompt-icon.png`, `VeriYolu.parolaSimgesi`).
+    static let iconURL = AppPaths.parolaSimgesi
 
     /// Refreshes the on-disk icon PNG. The icon is read, encoded and written entirely off the
     /// main actor (`UygulamaSimgesi`), so neither launch nor a wedged icon service can block the

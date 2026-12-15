@@ -37,11 +37,13 @@ jobs:
       # İzin listesi: Foundation dışında bir modülü içe aktaran her satır hata
       # (@preconcurrency import X, import struct X.Y ... dahil).
       - name: Applite/Bakkal yalnız Foundation
+        if: ${{ !cancelled() }}
         run: betikler/yalniz-foundation.sh Applite/Bakkal
 
       # Kilit: "--cask" yalnız Applite/Bakkal (BrewKomutu) içinde geçer; Keceli dışı
       # ağ adresi, Sparkle ve analitik izi kalmaz.
       - name: Kilit
+        if: ${{ !cancelled() }}
         run: |
           hata=0
           disari=$(grep -rn '"--cask"' Applite --include=*.swift | grep -v '^Applite/Bakkal/' || true)
@@ -156,18 +158,20 @@ jobs:
           simge=$(oku CFBundleIconFile); simge=${simge%.icns}.icns
           if [ -f "$app/Contents/Resources/$simge" ]; then
             iconutil -c iconset "$app/Contents/Resources/$simge" -o yapi/simge/AppIcon.iconset
-            ls yapi/simge/AppIcon.iconset
-            cp yapi/simge/AppIcon.iconset/icon_512x512@2x.png yapi/simge/simge-icns-1024.png || true
-            cp yapi/simge/AppIcon.iconset/icon_16x16.png yapi/simge/simge-icns-16.png || true
-            cp yapi/simge/AppIcon.iconset/icon_32x32.png yapi/simge/simge-icns-32.png || true
-            cp yapi/simge/AppIcon.iconset/icon_128x128.png yapi/simge/simge-icns-128.png || true
+            for png in yapi/simge/AppIcon.iconset/*.png; do
+              echo "  icns: $(basename "$png") $(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}') px"
+            done
           else
             echo "::error::simge dosyası yok: $simge"; hata=1
           fi
           xcrun assetutil --info "$app/Contents/Resources/Assets.car" >yapi/simge/assets-car.json 2>&1 || true
-          # macOS'un çizdiği simge (Quick Look); simge servisi takılırsa 40 sn'de vazgeçilir.
-          perl -e 'alarm 40; exec @ARGV' qlmanage -t -s 1024 -o yapi/simge "$app" >/dev/null 2>&1 &&
-            echo "Quick Look küçük resmi: $(ls yapi/simge/*.png | tr '\n' ' ')" || echo "Quick Look küçük resmi alınamadı"
+          # Assets.car'daki simge (macOS 26'nın kullandığı), 1024 ve 128 px; simge servisi kullanılmaz.
+          if xcrun swiftc -O betikler/simge-cikar.swift -o yapi/simge-cikar; then
+            for b in 1024 128 32 16; do
+              perl -e 'alarm 60; exec @ARGV' yapi/simge-cikar "$app" "yapi/simge/simge-car-$b.png" "$b" ||
+                echo "::warning::Assets.car'dan simge çıkarılamadı ($b px)"
+            done
+          fi
           exit $hata
 
       - name: Sparkle'sız ve yasak dizesiz .app
@@ -194,6 +198,7 @@ jobs:
           exit $hata
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
         with:
           name: bakkal-app
           path: yapi/uygulama.zip
@@ -212,14 +217,14 @@ jobs:
           test/duman/kosu.sh "$app" yapi
 
       # Xcode'un koddan çıkardığı dizeler: tr xliff'inde hedefsiz trans-unit yok, her dize
-      # katalogda çevrili (duman testinden sonra: dışa aktarma aynı türetilmiş veriyi derler).
+      # katalogda çevrili. Ayrı türetilmiş veriyle derler; duman testinin .app'ine dokunmaz.
       - name: Çeviri (xliff)
         if: ${{ !cancelled() }}
         run: |
           rm -rf yapi/ceviri
           xcodebuild -exportLocalizations -project Applite.xcodeproj \
             -localizationPath yapi/ceviri -exportLanguage tr \
-            -derivedDataPath yapi -skipPackagePluginValidation -skipMacroValidation \
+            -skipPackagePluginValidation -skipMacroValidation \
             CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= >yapi/ceviri-disa-aktarim.txt 2>&1 ||
             { tail -60 yapi/ceviri-disa-aktarim.txt; echo "::error::dışa aktarma başarısız"; exit 1; }
           tail -5 yapi/ceviri-disa-aktarim.txt

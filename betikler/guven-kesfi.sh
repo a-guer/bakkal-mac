@@ -100,5 +100,8 @@ b untrust --tap deneme/dukkan
 b untap deneme/dukkan
 b untap deneme/uzak
 b trust --json=v1
+# `brew tap-new` geliştirici modunu kendiliğinden açar; sonraki adımlar (duman) etkilenmesin.
+b developer off
+b developer
 rm -rf "$gecici"
 exit 0

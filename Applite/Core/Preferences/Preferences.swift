@@ -26,17 +26,12 @@ struct PreferenceKey<Value: Sendable>: Sendable {
 /// Read in SwiftUI with `@AppStorage(Preferences.someKey)` and outside SwiftUI with
 /// `UserDefaults.standard.value(for: Preferences.someKey)`. The default is defined here, once.
 enum Preferences {
-    // General
-    static let colorSchemePreference = PreferenceKey("colorSchemePreference", default: ColorSchemePreference.system)
+    // Notifications (the only settings Bakkal has; the brew path is detected on every launch).
     static let notificationSuccess = PreferenceKey("notificationSuccess", default: false)
     static let notificationFailure = PreferenceKey("notificationFailure", default: true)
 
-    // Brew (detected: /opt/homebrew, then /usr/local)
-    static let brewPathOption = PreferenceKey("brewPathOption", default: BrewPaths.PathOption.defaultAppleSilicon.rawValue)
-
-    // Sorting options
-    static let searchSortOption = PreferenceKey("searchSortOption", default: SortingOptions.bestMatch)
-    static let hideDisabledApps = PreferenceKey("hideDisabledApps", default: false)
+    /// The Settings window's selected tab (`AyarSekmesi`); "Bakkal Hakkında" opens it on About.
+    static let ayarSekmesi = PreferenceKey("ayarSekmesi", default: "genel")
 }
 
 // MARK: - SwiftUI @AppStorage support

@@ -7,40 +7,61 @@
 
 import SwiftUI
 
+/// The Mağaza page: Keceli Mağaza's casks as one list in the upstream card layout. The search
+/// field filters this same list (name, token, description); there is no sorting or popularity.
 struct TapView: View {
-    let tap: TapLoadResult
+    @Environment(CaskManager.self) private var caskManager
 
-    @State var searchText = ""
+    @State private var aranan = ""
 
-    /// Filtered casks based on local search text
-    var filteredCasks: [CaskViewModel] {
-        if searchText.isEmpty {
-            return tap.casks
+    private var casks: [CaskViewModel] { caskManager.magazaCasklari }
+
+    private var suzulmus: [CaskViewModel] {
+        let sorgu = aranan.trimmingCharacters(in: .whitespaces)
+        guard !sorgu.isEmpty else { return casks }
+        return casks.filter {
+            $0.name.localizedStandardContains(sorgu)
+                || $0.token.localizedStandardContains(sorgu)
+                || $0.descriptionText.localizedStandardContains(sorgu)
         }
-        let query = searchText.lowercased()
-        return tap.casks.filter {
-            $0.name.lowercased().contains(query) || $0.token.lowercased().contains(query)
-        }
+    }
+
+    private var altBaslik: LocalizedStringKey {
+        caskManager.katalogYuklendi && !casks.isEmpty ? "\(casks.count) uygulama" : ""
     }
 
     var body: some View {
-        VStack(alignment: .leading) {
-            // Tap name
-            Text(tap.title)
-                .font(.appliteSmallTitle)
-                .padding(.bottom, -20)
-                .padding()
+        let liste = suzulmus
+        VStack(spacing: 0) {
+            if caskManager.guvenGerekli {
+                GuvenView()
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .padding(.bottom, 4)
+            }
 
-            // Apps
-            AppGridView(casks: filteredCasks, appRole: .installAndManage)
+            if !caskManager.katalogYuklendi {
+                ProgressView("Mağaza yükleniyor…")
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if casks.isEmpty {
+                ContentUnavailableView(
+                    "Mağazada henüz uygulama yok",
+                    systemImage: "storefront",
+                    description: Text("Keceli Mağaza'ya eklenen uygulamalar burada görünür.")
+                )
+            } else if liste.isEmpty {
+                ContentUnavailableView(
+                    "Sonuç yok",
+                    systemImage: "magnifyingglass",
+                    description: Text("“\(aranan)” ile eşleşen bir uygulama mağazada yok.")
+                )
+            } else {
+                AppGridView(casks: liste, appRole: .installAndManage)
+            }
         }
-        .navigationTitle(tap.title)
-        .searchable(text: $searchText, placement: .toolbar)
+        .navigationTitle("Mağaza")
+        .navigationSubtitle(altBaslik)
+        .searchable(text: $aranan, placement: .toolbar, prompt: "Mağazada ara")
     }
-}
-
-#Preview {
-    TapView(
-        tap: TapLoadResult(id: "test/tap", casks: [])
-    )
 }

@@ -11,13 +11,21 @@ import ButtonKit
 struct CommandsMenu: Commands {
     let caskManager: CaskManager
 
+    @Environment(\.openSettings) private var openSettings
+
     var body: some Commands {
         SidebarCommands()
 
-        CommandGroup(after: .appInfo) {
+        // About lives in Settings (version and the upstream licence note), not the standard panel.
+        CommandGroup(replacing: .appInfo) {
+            Button("Bakkal Hakkında") {
+                UserDefaults.standard.setValue(AyarSekmesi.hakkinda.rawValue, for: Preferences.ayarSekmesi)
+                openSettings()
+            }
+
             Divider()
 
-            AsyncButton("Refresh App Catalog") {
+            AsyncButton("Mağazayı yenile") {
                 await caskManager.loadData(forceSync: true)
             }
             .keyboardShortcut("r", modifiers: .command)

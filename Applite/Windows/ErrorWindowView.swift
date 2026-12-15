@@ -16,10 +16,10 @@ struct ErrorWindowView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label("Terminal Output", systemImage: "terminal")
+                    Label("Terminal çıktısı", systemImage: "terminal")
                         .font(.headline)
 
-                    Text("This is the output from the failed command. Copy it when reporting an issue.", comment: "Error window description")
+                    Text("Başarısız olan komutun çıktısı. Bir sorunu bildirirken bunu kopyalayıp ekleyin.", comment: "Error window description")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -35,7 +35,7 @@ struct ErrorWindowView: View {
                         withAnimation { copied = false }
                     }
                 } label: {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? "Kopyalandı" : "Kopyala", systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
             }
             .padding()

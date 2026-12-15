@@ -27,7 +27,7 @@ struct AppAlert: Identifiable {
         /// Plain acknowledgment. Carries `.cancel` so Esc closes the alert too.
         /// Main-actor isolated because `handler` is not `Sendable` — alerts are UI, built and
         /// presented on the main actor only.
-        @MainActor static let ok = Action("OK", role: .cancel)
+        @MainActor static let ok = Action("Tamam", role: .cancel)
     }
 
     let id = UUID()

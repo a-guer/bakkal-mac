@@ -20,22 +20,22 @@ enum ShellError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .askpassNotFound:
-            return String(localized: "askpass script not found",
+            return String(localized: "Parola yardımcısı (askpass) bulunamadı",
                           comment: "Shell error: the bundled askpass script is missing")
         case .outputDecodingFailed:
-            return String(localized: "Failed to decode command output as UTF-8",
+            return String(localized: "Komut çıktısı metin olarak okunamadı (UTF-8 değil)",
                           comment: "Shell error: a command's output wasn't valid text")
         case .coundtGetHomeDirectory:
-            return String(localized: "Failed to get home directory",
+            return String(localized: "Ev klasörü bulunamadı",
                           comment: "Shell error: the user's home folder couldn't be resolved")
         case .nonZeroExit(let command, let exitCode, let output):
-            return String(localized: "Failed to run shell command.\nCommand: \(command) (exit code: \(exitCode))\nOutput: \(output)",
+            return String(localized: "Komut başarısız oldu.\nKomut: \(command) (çıkış kodu: \(exitCode))\nÇıktı: \(output)",
                           comment: "Shell error: a command exited with an error (command, exit code, output)")
         case .timedOut(let command, let seconds):
             // Format the Duration first: interpolating one straight into a localized string yields
             // its debug description (and a deprecation warning). `.units` is itself localized.
             let deadline = seconds.formatted(.units(allowed: [.minutes, .seconds], width: .wide))
-            return String(localized: "Shell command timed out after \(deadline).\nCommand: \(command)",
+            return String(localized: "Komut \(deadline) içinde bitmedi.\nKomut: \(command)",
                           comment: "Shell error: a command ran past its deadline (duration, command)")
         }
     }

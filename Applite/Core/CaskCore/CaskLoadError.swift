@@ -19,7 +19,7 @@ enum CaskLoadError: LocalizedError {
             return String(localized: "Keceli Mağaza uygulama listesi okunamadı",
                           comment: "Mağaza tap'inden uygulama listesi okunamadığında gösterilen hata")
         case .failedToLoadAdditionalInfo:
-            return String(localized: "Failed to load additional info",
+            return String(localized: "Uygulamanın ayrıntıları alınamadı",
                           comment: "Error shown when an app's extra details couldn't be fetched")
         }
     }

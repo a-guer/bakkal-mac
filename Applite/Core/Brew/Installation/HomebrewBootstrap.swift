@@ -81,21 +81,17 @@ final class HomebrewBootstrap {
         if runningAttempt == started { runTask = nil }
     }
 
+    /// Detects brew afresh on every pass (`/opt/homebrew`, then `/usr/local`); there is no saved
+    /// choice to trust or to get stale.
     private func runBootstrap() async {
         phase = .checking
-
-        if await BrewPaths.isSelectedBrewPathValid() {
-            Self.logger.info("Selected brew path is valid — ready")
-            phase = .ready
-            return
-        }
 
         for pass in 0...Self.detectionRetries {
             if pass > 0 {
                 try? await Task.sleep(for: Self.detectionRetryDelay)
             }
             if Task.isCancelled { return }  // Retry superseded us
-            if let detected = await BrewPaths.detectHomebrew(setPathOption: true) {
+            if let detected = await BrewPaths.detectHomebrew() {
                 Self.logger.info("Detected brew (\(detected.path(percentEncoded: false))) — ready")
                 phase = .ready
                 return

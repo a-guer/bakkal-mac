@@ -6,62 +6,40 @@
 //
 
 import Foundation
+import os
 
-/// Holds the different brew directory and executable paths, provides methods to retrieve and verify the currently selected path
-struct BrewPaths {
-    /// Brew executable path options
-    /// Bakkal yalnız iki bilinen yeri tanır (kendi Homebrew'u, özel yol ve PATH araması yok).
-    enum PathOption: Int, CaseIterable, Identifiable {
-        /// Default path for Apple Silicon macs
-        case defaultAppleSilicon = 1
-        /// Default path for Intel based macs
-        case defaultIntel = 2
-        
-        var id: Int {
-            return self.rawValue
-        }
-    }
-    
-    /// Retrieves and sets the currently selected ``PathOption`` from user defaults
-    static var selectedBrewOption: PathOption {
-        set {
-            UserDefaults.standard.setValue(newValue.rawValue, for: Preferences.brewPathOption)
-        }
-        get {
-            return PathOption(rawValue: UserDefaults.standard.value(for: Preferences.brewPathOption)) ?? .defaultAppleSilicon
-        }
-    }
-    
-    /// Returns the `brew` executable URL for the specified option.
-    static func brewExecutable(for option: PathOption) -> URL {
-        switch option {
-        case .defaultAppleSilicon:
-            return URL(fileURLWithPath: "/opt/homebrew/bin/brew")
+/// The `brew` executable Bakkal uses. There is no saved choice: every launch detects it again,
+/// `/opt/homebrew` first, then `/usr/local` (Bakkal never installs Homebrew, and has no own copy,
+/// custom path or PATH search). A brew that moved or was removed is simply detected anew.
+enum BrewPaths {
+    /// The two standard locations, in detection order.
+    static let adaylar: [URL] = [
+        URL(fileURLWithPath: "/opt/homebrew/bin/brew"),
+        URL(fileURLWithPath: "/usr/local/bin/brew"),
+    ]
 
-        case .defaultIntel:
-            return URL(fileURLWithPath: "/usr/local/bin/brew")
-        }
-    }
+    /// The result of the last detection (in memory only).
+    private static let algilanan = OSAllocatedUnfairLock<URL?>(initialState: nil)
 
-    /// The prefix (Homebrew root) of the currently selected brew. Every option's executable is
-    /// `<prefix>/bin/brew`, so the directory is that path with the two trailing components dropped.
+    /// The prefix (Homebrew root) of the brew in use: `<prefix>/bin/brew`.
     static var currentBrewDirectory: URL {
         currentBrewExecutable
             .deletingLastPathComponent()  // drop "brew"
             .deletingLastPathComponent()  // drop "bin"
     }
 
-    /// The `brew` executable currently in use (selected in settings).
+    /// The `brew` executable in use: the detected one, else the first standard location (which
+    /// then fails validation and triggers detection).
     ///
-    /// Smoke test (`BAKKAL_BREW_ADAYLARI`): only the given candidates are used — the first one that
-    /// is an executable file, else the first one (which then fails validation).
+    /// Smoke test (`BAKKAL_BREW_ADAYLARI`, only with the root-owned marker): only the given
+    /// candidates are used — the first executable one, else the first one.
     static var currentBrewExecutable: URL {
         if let adaylar = denemeAdaylari {
             return adaylar.first { FileManager.default.isExecutableFile(atPath: $0.path(percentEncoded: false)) }
                 ?? adaylar.first
                 ?? URL(fileURLWithPath: "/dev/null")
         }
-        return brewExecutable(for: selectedBrewOption)
+        return algilanan.withLock { $0 } ?? adaylar[0]
     }
 
     /// `BAKKAL_BREW_ADAYLARI` (smoke test only); `nil` means normal detection.
@@ -69,58 +47,35 @@ struct BrewPaths {
         URL(fileURLWithPath: $0)
     }
 
-    /// Checks if a brew executable path is valid or not
-    ///
-    /// - Parameters:
-    ///   - path: Path to be checked
-    ///
-    /// - Returns: Whether the path is valid or not
+    /// Checks if a brew executable path is valid: `brew --version` must mention Homebrew.
+    /// Argv-based and time-boxed so a hung/locked/network-mounted brew can't stall launch.
     static func isBrewPathValid(at url: URL) async -> Bool {
-        // Check if Homebrew is returned when checking version. Argv-based (the path is never
-        // spliced into a shell) and time-boxed so a hung/locked/network-mounted brew can't stall
-        // app launch — the whole bootstrap awaits this before it can leave `.checking`.
         guard let output = try? await Shell.run(url, ["--version"], timeout: .seconds(10)) else {
             return false
         }
-
         return output.contains("Homebrew")
     }
 
-    /// Checks if currently selected brew executable path is valid
+    /// Checks the brew in use.
     static func isSelectedBrewPathValid() async -> Bool {
-        return await isBrewPathValid(at: Self.currentBrewExecutable)
+        await isBrewPathValid(at: currentBrewExecutable)
     }
 
     // MARK: - Detection
 
-    /// Looks for a working Homebrew in the two standard prefixes: `/opt/homebrew` first, then
-    /// `/usr/local`. Both are probed concurrently; every candidate is validated by actually running
-    /// `brew --version`. Bakkal never installs or repairs Homebrew.
+    /// Looks for a working Homebrew: `/opt/homebrew` first, then `/usr/local`, each validated by
+    /// running `brew --version`. The match is remembered in memory only.
     ///
-    /// - Parameter setPathOption: When `true`, the first match is written to ``selectedBrewOption``.
     /// - Returns: The matched brew executable, or `nil` if no working brew was found.
-    static func detectHomebrew(setPathOption: Bool) async -> URL? {
-        // Smoke test: only the given candidates, and the saved selection is left alone.
-        if let adaylar = denemeAdaylari {
-            for aday in adaylar {
-                if await isBrewPathValid(at: aday) { return aday }
+    static func detectHomebrew() async -> URL? {
+        let adaylar = denemeAdaylari ?? Self.adaylar
+        for aday in adaylar {
+            if await isBrewPathValid(at: aday) {
+                algilanan.withLock { $0 = aday }
+                return aday
             }
-            return nil
         }
-
-        async let appleSilicon = isBrewPathValid(at: brewExecutable(for: .defaultAppleSilicon))
-        async let intel = isBrewPathValid(at: brewExecutable(for: .defaultIntel))
-
-        if await appleSilicon {
-            if setPathOption { selectedBrewOption = .defaultAppleSilicon }
-            return brewExecutable(for: .defaultAppleSilicon)
-        }
-
-        if await intel {
-            if setPathOption { selectedBrewOption = .defaultIntel }
-            return brewExecutable(for: .defaultIntel)
-        }
-
+        algilanan.withLock { $0 = nil }
         return nil
     }
 }

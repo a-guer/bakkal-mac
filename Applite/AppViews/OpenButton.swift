@@ -16,7 +16,7 @@ struct OpenButton: View {
 
     var body: some View {
         // Launch app
-        AsyncButton("Open") {
+        AsyncButton("Aç") {
             // Handle the failure here rather than through ButtonKit's `.onButtonStateError`.
             // That handler re-fires on every re-render while the button stays in its sticky
             // `.errored` state, so dismissing the alert (which re-renders this view) would
@@ -29,11 +29,11 @@ struct OpenButton: View {
         }
         .cardActionPill()
         .asyncButtonStyle(.none)
-        .alert("Applite couldn't open \(cask.name)", isPresented: $showAppNotFoundAlert) {
+        .alert("\(cask.name) açılamadı", isPresented: $showAppNotFoundAlert) {
         } message: {
             Text(
-                "Applite couldn't find \(cask.name) on your Mac. It may be installed under a different name — try opening it from Spotlight (⌘ Space) or your Applications folder.",
-                comment: "Shown when Applite can't locate an installed app's bundle to launch it"
+                "Bakkal, \(cask.name) uygulamasını bu Mac'te bulamadı. Başka bir adla yüklenmiş olabilir; Spotlight'tan (⌘ Boşluk) ya da Uygulamalar klasöründen açmayı deneyin.",
+                comment: "Shown when Bakkal can't locate an installed app's bundle to launch it"
             )
         }
     }

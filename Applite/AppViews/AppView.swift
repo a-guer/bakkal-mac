@@ -58,15 +58,15 @@ struct AppView: View {
             }
         }
         .alert(
-            "\(cask.name) is part of a bulk operation",
+            "\(cask.name) toplu bir işlemin parçası",
             isPresented: $showingBatchStopInfo
         ) {
-            Button("See Active Tasks") {
-                caskManager.requestedTab = .activeTasks
+            Button("Görevler'e git") {
+                caskManager.requestedTab = .gorevler
             }
-            Button("Cancel", role: .cancel) { }
+            Button("Vazgeç", role: .cancel) { }
         } message: {
-            Text("To stop it, use the Stop button in Active Tasks — it cancels the whole bulk operation.", comment: "Batch stop redirect message")
+            Text("Durdurmak için Görevler'deki Durdur düğmesini kullanın; bütün toplu işlemi iptal eder.", comment: "Batch stop redirect message")
         }
         .onChange(of: cask.progressState) { oldState, newState in
             manageSuccessIndicator(from: oldState, to: newState)
@@ -110,7 +110,7 @@ struct AppView: View {
             Button {
                 caskManager.reinstall(cask)
             } label: {
-                Label("Reinstall", systemImage: "arrow.2.squarepath")
+                Label("Yeniden yükle", systemImage: "arrow.2.squarepath")
             }
 
             Divider()
@@ -118,18 +118,18 @@ struct AppView: View {
             Button(role: .destructive) {
                 caskManager.uninstall(cask)
             } label: {
-                Label("Uninstall", systemImage: "trash")
+                Label("Kaldır", systemImage: "trash")
             }
 
             Button(role: .destructive) {
                 caskManager.uninstall(cask, zap: true)
             } label: {
-                Label("Uninstall & delete app data", systemImage: "trash.fill")
+                Label("Kaldır ve verilerini sil", systemImage: "trash.fill")
             }
         } else {
             if let homepage = cask.homepage {
                 Link(destination: homepage) {
-                    Label("Homepage", systemImage: "house")
+                    Label("Ana sayfa", systemImage: "house")
                 }
             }
 
@@ -141,7 +141,7 @@ struct AppView: View {
         Button {
             Task { await getInfo() }
         } label: {
-            Label("Get Info", systemImage: "info")
+            Label("Bilgi", systemImage: "info.circle")
         }
     }
 
@@ -157,7 +157,7 @@ struct AppView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("More options")
+        .accessibilityLabel("Diğer seçenekler")
     }
 
     private func getInfo() async {
@@ -165,7 +165,7 @@ struct AppView: View {
             let info = try await caskManager.getAdditionalInfoForCask(cask)
             openWindow(value: info)
         } catch {
-            caskManager.alert.show(error: error, title: "Failed to gather cask info")
+            caskManager.alert.show(error: error, title: "Uygulama bilgisi alınamadı")
         }
     }
 
@@ -256,8 +256,8 @@ struct AppView: View {
             }
             .buttonStyle(.plain)
             .frame(width: 30, height: 30)
-            .help(caskManager.batchProgress != nil ? "Part of a bulk operation" : "Stop download")
-            .accessibilityLabel("Stop download")
+            .help(caskManager.batchProgress != nil ? "Toplu işlemin parçası" : "İndirmeyi durdur")
+            .accessibilityLabel("İndirmeyi durdur")
 
         case .success:
             // Handled upstream by `showsSuccessIndicator` in `actionsView`; unreachable here.
@@ -268,7 +268,7 @@ struct AppView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
 
-                Text("Error", comment: "Cask action failed (e.g. installation failed)")
+                Text("Hata", comment: "Cask action failed (e.g. installation failed)")
                     .foregroundStyle(.red)
 
                 Button {
@@ -278,8 +278,8 @@ struct AppView: View {
                     Image(systemName: "terminal")
                 }
                 .buttonStyle(.bordered)
-                .help("View terminal output")
-                .accessibilityLabel("View terminal output")
+                .help("Terminal çıktısını göster")
+                .accessibilityLabel("Terminal çıktısını göster")
 
                 Button {
                     caskManager.dismissFailure(cask)
@@ -287,8 +287,8 @@ struct AppView: View {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.bordered)
-                .help("Dismiss")
-                .accessibilityLabel("Dismiss error")
+                .help("Kapat")
+                .accessibilityLabel("Hatayı kapat")
             }
 
         case .idle:

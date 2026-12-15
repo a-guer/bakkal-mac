@@ -7,21 +7,21 @@
 
 import SwiftUI
 
+/// Görevler: running and queued brew operations, and failures until dismissed.
 struct ActiveTasksView: View {
     @Environment(CaskManager.self) var caskManager
 
     @State private var showingStopConfirm = false
 
     var body: some View {
-        VStack {
+        VStack(spacing: 0) {
             if let batch = caskManager.batchProgress {
                 HStack {
                     Label {
-                        // Distinct keys per operation so the phrase is translatable as a unit.
                         if batch.isUpdate {
-                            Text("Updating \(batch.completed) of \(batch.total)…", comment: "Bulk update progress header")
+                            Text("\(batch.completed)/\(batch.total) uygulama güncellendi…", comment: "Bulk update progress header")
                         } else {
-                            Text("Installing \(batch.completed) of \(batch.total)…", comment: "Bulk install progress header")
+                            Text("\(batch.completed)/\(batch.total) uygulama yüklendi…", comment: "Bulk install progress header")
                         }
                     } icon: {
                         Image(systemName: "square.stack.3d.down.forward")
@@ -34,35 +34,37 @@ struct ActiveTasksView: View {
                     Button(role: .destructive) {
                         showingStopConfirm = true
                     } label: {
-                        Label("Stop", systemImage: "stop.fill")
+                        Label("Durdur", systemImage: "stop.fill")
                     }
                     .confirmationDialog(
-                        "Stop the bulk operation?",
+                        "Toplu işlem durdurulsun mu?",
                         isPresented: $showingStopConfirm,
                         titleVisibility: .visible
                     ) {
-                        Button("Stop \(batch.total - batch.completed) remaining", role: .destructive) {
+                        Button("Kalan \(batch.total - batch.completed) uygulamayı durdur", role: .destructive) {
                             caskManager.cancelBatch()
                         }
-                        Button("Continue", role: .cancel) { }
+                        Button("Devam et", role: .cancel) { }
                     } message: {
-                        Text("Apps already finished stay installed; the rest are cancelled.", comment: "Batch stop confirmation message")
+                        Text("Bitmiş olanlar yüklü kalır; kalanlar iptal edilir.", comment: "Batch stop confirmation message")
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 4)
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
             }
 
             AppGridView(casks: caskManager.activeTasks.map(\.viewModel), appRole: .update)
-            Spacer()
         }
         .overlay {
             if caskManager.activeTasks.isEmpty {
-                ContentUnavailableView("No Active Tasks", systemImage: "gear.badge.checkmark")
+                ContentUnavailableView(
+                    "Süren görev yok",
+                    systemImage: "checklist.checked",
+                    description: Text("Yükleme, güncelleme ve kaldırma işlemleri sürerken burada görünür.")
+                )
             }
         }
-        .navigationTitle("Active Tasks")
-        .padding()
+        .navigationTitle("Görevler")
     }
 }
 

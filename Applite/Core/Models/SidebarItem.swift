@@ -7,9 +7,11 @@
 
 import Foundation
 
-enum SidebarItem: Equatable, Hashable {
-    case updates
-    case installed
-    case activeTasks
-    case tap(tap: TapLoadResult)
+/// The sidebar's four tabs. Settings (with About) is its own window.
+enum SidebarItem: String, Hashable, CaseIterable {
+    /// Keceli Mağaza: the single list of the store's casks.
+    case magaza
+    case yuklu
+    case guncellemeler
+    case gorevler
 }

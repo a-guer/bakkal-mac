@@ -8,25 +8,31 @@
 import SwiftUI
 import ButtonKit
 
+/// Güncellemeler toolbar: "Denetle" (refresh the store and re-check, like ⌘R) and
+/// "Hepsini güncelle".
 struct UpdateToolbar: ToolbarContent {
     @Environment(CaskManager.self) var caskManager
+    /// Outdated casks shown; "Hepsini güncelle" appears only when there are any.
+    let casks: [CaskViewModel]
+    /// A bulk update is running (or was just requested).
+    let hepsiSuruyor: Bool
+    let hepsiniGuncelle: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem {
-            refreshButton
-                .labelStyle(.titleAndIcon)
-        }
-    }
+        ToolbarItemGroup {
+            AsyncButton("Denetle", systemImage: "arrow.clockwise") {
+                _ = await caskManager.loadData()
+            }
+            .labelStyle(.titleAndIcon)
+            .help("Mağazayı tazeleyip güncellemeleri yeniden denetle (⌘R)")
 
-    private var refreshButton: some View {
-        AsyncButton("Refresh", systemImage: "arrow.clockwise") {
-            // Handle the failure inside the action rather than via `.onButtonStateError`,
-            // which re-fires on every re-render while the button stays in its sticky error
-            // state — so dismissing the alert would immediately re-present it in a loop.
-            do {
-                try await caskManager.refreshOutdated()
-            } catch {
-                caskManager.alert.show(title: "Failed to refresh updates", message: error.localizedDescription)
+            if !casks.isEmpty {
+                Button(action: hepsiniGuncelle) {
+                    Label("Hepsini güncelle", systemImage: "arrow.down.circle")
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.borderedProminent)
+                .disabled(hepsiSuruyor)
             }
         }
     }

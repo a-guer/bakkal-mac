@@ -15,7 +15,7 @@ struct UpdateButton: View {
         Button {
             caskManager.update(cask)
         } label: {
-            Label("Update", systemImage: "arrow.triangle.2.circlepath")
+            Label("Güncelle", systemImage: "arrow.triangle.2.circlepath")
         }
         .cardActionPill()
     }

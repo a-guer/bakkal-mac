@@ -14,17 +14,11 @@ struct IconAndDescriptionView: View {
     
     var body: some View {
         HStack {
-            if let iconURL = cask.iconURL {
-                AppIconView(
-                    iconURL: iconURL,
-                    name: cask.name,
-                    cacheKey: cask.iconCacheKey
-                )
+            AppIconView(cask: cask)
                 .padding(.leading, 5)
-            }
 
             // Name and description
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 1) {
                 Button {
                     // Cmd+click is reserved for opening the homepage (handled
                     // by the outer simultaneousGesture); don't also toggle the token.
@@ -33,11 +27,15 @@ struct IconAndDescriptionView: View {
                 } label: {
                     Text(showToken ? cask.token : cask.name)
                         .font(.system(size: 16, weight: .bold))
+                        .lineLimit(1)
                 }
                 .buttonStyle(.plain)
 
                 Text(cask.descriptionText)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(cask.descriptionText)
             }
 
             Spacer()

@@ -5,6 +5,7 @@
 //  Created by Milán Várady on 2022. 10. 04..
 //
 
+import AppKit
 import Foundation
 import OSLog
 import SwiftUI
@@ -38,12 +39,28 @@ final class CaskManager {
     /// `tapDurumu` has been read at least once (until then "not defined" must not flash up).
     private(set) var tapOkundu = false
 
+    /// `brew tap-info` failed (no JSON: a Homebrew lock, a timeout) and the tap was never read
+    /// successfully. Shown as its own "couldn't read" state with Retry — never as "not defined".
+    private(set) var tapOkumaHatasi = false
+
     /// The tap was read and is not usable: not installed, or its remote is not a store address.
     var magazaTanimsiz: Bool { tapOkundu && !komutIzinli(tapDurumu) }
 
-    /// The last store refresh (`MagazaTazele`) failed — e.g. the store is unreachable. The list
-    /// still comes from the local tap copy; the window shows a quiet note.
-    private(set) var tazelemeHatasi = false
+    /// The tap is usable but Homebrew does not trust it yet (`trusted: false`); the store page
+    /// offers "Mağazaya güven" (`magazayaGuven`).
+    var guvenGerekli: Bool { komutIzinli(tapDurumu) && tapDurumu.guvenilir == false }
+
+    /// The catalog was built at least once (the store page shows a spinner until then).
+    private(set) var katalogYuklendi = false
+
+    /// Why the last store refresh (`MagazaTazele`) failed, or `nil`. The list still comes from the
+    /// local tap copy; the window shows the reason as a quiet note (`TazelemeHatasi.aciklama`).
+    private(set) var tazelemeHatasi: TazelemeHatasi?
+
+    /// The Keceli store's casks (the store page's single list).
+    var magazaCasklari: [CaskViewModel] {
+        taps.first { $0.id == KeceliMagaza.tap }?.casks ?? []
+    }
 
     /// No working Homebrew was found (the status card is up; no brew command runs).
     var brewYok: Bool { bootstrap.phase == .brewMissing }
@@ -83,6 +100,10 @@ final class CaskManager {
     var outdatedCount: Int { registry.outdatedCount }
     var activeTasks: [ActiveBrewTask] { brewService.activeTasks }
     var batchProgress: BatchProgress? { brewService.batchProgress }
+    /// Bakkal's own cask was updated in this session (see `YenidenBaslatView`).
+    var kendiGuncellendi: Bool { brewService.kendiGuncellendi }
+    /// Any brew operation still running (the restart waits for them).
+    var gorevSuruyor: Bool { activeTasks.contains { $0.viewModel.progressState.isActive } }
 
     /// One-shot navigation request from deep views (e.g. the "See Active Tasks" button on a
     /// batched app card) to the `ContentView`, which applies it to its sidebar selection and
@@ -157,12 +178,6 @@ final class CaskManager {
         try await brewService.getAdditionalInfoForCask(cask)
     }
 
-    // MARK: - Search Forwarding
-
-    func search(query: String) async throws -> [CaskViewModel] {
-        try await dataLoader.search(query: query)
-    }
-    
     // MARK: - Data Loading
 
     /// Buttons for a load-failure alert. These used to live in a hand-rolled `.alert` in
@@ -177,7 +192,7 @@ final class CaskManager {
         [
             // `surface` is captured weakly: it holds the alert, which holds this action — a strong
             // capture would be a manager retaining itself through its own presented alert.
-            AppAlert.Action("Retry") { [weak self, weak surface] in
+            AppAlert.Action("Yeniden dene") { [weak self, weak surface] in
                 Task { await self?.loadData(surfacingErrorsIn: surface) }
             },
             .ok
@@ -189,6 +204,10 @@ final class CaskManager {
     /// nothing else has to react here and no brew command runs. Otherwise loads everything.
     func bootstrapAndLoad() async {
         Self.logger.info("Bootstrap + load started")
+        if DenemeModu.ayar.tani, !denemeBasligiYazildi {
+            denemeBasligiYazildi = true
+            DenemeModu.tani("deneme: kancalar \(DenemeModu.ayar.kancalarAcik ? "acik" : "kapali")")
+        }
 
         await bootstrap.run()
 
@@ -235,15 +254,25 @@ final class CaskManager {
         return await loadAll(forceSync: forceSync, surfacingErrorsIn: surface)
     }
 
-    /// Reads the tap, then stage 1 (catalog), then — only if the tap is `komutIzinli` — the store
-    /// refresh (re-syncing the catalog if it brought new commits) and stage 2.
+    /// Reads the tap, then stage 1 (catalog from the local tap copy), then — only if the tap is
+    /// `komutIzinli` — stage 2 (installed/outdated), and only then the store refresh. If the
+    /// refresh brought new commits, the catalog is re-synced and outdated re-checked.
     ///
-    /// The catalog from the local tap copy is shown first, so an unreachable store (refresh timing
-    /// out) never holds the list back.
+    /// Order matters when the store is unreachable (tailnet down): the refresh can take its whole
+    /// timeout, and neither the list nor the installed/outdated state may wait for it.
     @discardableResult
     private func loadAll(forceSync: Bool, surfacingErrorsIn surface: AlertManager) async -> Bool {
-        tapDurumu = await MagazaIzni.tapDurumuOku()
-        tapOkundu = true
+        switch await MagazaIzni.tapOku() {
+        case .okundu(let durum):
+            tapDurumu = durum
+            tapOkundu = true
+            tapOkumaHatasi = false
+        case .okunamadi:
+            // A transient failure keeps the last good reading; with none, its own state (never
+            // "not defined"). Commands still re-read the tap and refuse on their own.
+            DenemeModu.tani("tap: okunamadi")
+            if !tapOkundu { tapOkumaHatasi = true }
+        }
         let izinli = komutIzinli(tapDurumu)
         DenemeModu.tani("tap: kurulu=\(tapDurumu.kurulu) izinli=\(izinli) guvenilir=\(tapDurumu.guvenilir.map { String($0) } ?? "yok")")
         if !izinli {
@@ -251,46 +280,119 @@ final class CaskManager {
         }
 
         var catalogError = await loadCatalog(forceSync: forceSync, izinli: izinli)
+        katalogYuklendi = true
         taniKatalog()
 
         if izinli {
-            // On the serial brew queue: a pull must not change tap files under a running install.
-            let tazele: MagazaTazele.Sonuc
-            do {
-                tazele = try await brewService.runSerialized { await MagazaTazele.calistir() }
-            } catch {
-                tazele = .hata(error.localizedDescription)
-            }
-            switch tazele {
+            await loadInstalledState(surfacingErrorsIn: surface)
+            taniDurum()
+
+            switch await tazele() {
             case .guncellendi:
-                tazelemeHatasi = false
+                tazelemeHatasi = nil
                 DenemeModu.tani("tazele: guncellendi")
                 catalogError = await loadCatalog(forceSync: forceSync, izinli: izinli)
                 taniKatalog()
+                try? await refreshOutdated()
+                taniDurum()
             case .degismedi:
-                tazelemeHatasi = false
+                tazelemeHatasi = nil
                 DenemeModu.tani("tazele: degismedi")
-            case .hata(let ayrinti):
-                tazelemeHatasi = true
-                DenemeModu.tani("tazele: hata \(ayrinti)")
+            case .hata(let sinif, let ayrinti):
+                tazelemeHatasi = sinif
+                DenemeModu.tani("tazele: hata \(sinif.rawValue) \(ayrinti)")
             }
         } else {
-            tazelemeHatasi = false
+            tazelemeHatasi = nil
+            dataLoader.resetInstalledState()
         }
 
         if let catalogError {
-            surface.show(error: catalogError, title: "Couldn't load app catalog", actions: loadFailureActions(surfacingIn: surface))
-        }
-
-        if izinli {
-            await loadInstalledState(surfacingErrorsIn: surface)
-            for vm in installedViewModels { DenemeModu.tani("kurulu: \(vm.fullToken)") }
-            for vm in outdatedViewModels { DenemeModu.tani("eski: \(vm.fullToken)") }
-        } else {
-            dataLoader.resetInstalledState()
+            surface.show(error: catalogError, title: "Mağaza listesi yüklenemedi", actions: loadFailureActions(surfacingIn: surface))
         }
         DenemeModu.tani("yukleme-bitti")
         return catalogError == nil
+    }
+
+    /// The store refresh, on the serial brew queue (a pull must not change tap files under a
+    /// running install), re-checking the tap first inside the queue slot (`MagazaIzni.denetle`):
+    /// the tap may have changed while earlier operations ran.
+    private func tazele() async -> MagazaTazele.Sonuc {
+        do {
+            return try await brewService.runSerialized { () async -> MagazaTazele.Sonuc in
+                do {
+                    try await MagazaIzni.denetle()
+                } catch {
+                    return MagazaTazele.Sonuc.hata(.izinsiz, ayrinti: error.localizedDescription)
+                }
+                return await MagazaTazele.calistir()
+            }
+        } catch {
+            return .hata(.diger, ayrinti: error.localizedDescription)
+        }
+    }
+
+    /// Smoke-test diagnostics: installed and outdated Keceli casks.
+    private func taniDurum() {
+        guard DenemeModu.ayar.tani else { return }
+        for vm in installedViewModels { DenemeModu.tani("kurulu: \(vm.fullToken)") }
+        for vm in outdatedViewModels { DenemeModu.tani("eski: \(vm.fullToken)") }
+    }
+
+    // MARK: - Trust
+
+    /// Running "Mağazaya güven".
+    private(set) var guveniliyor = false
+    /// The last trust attempt's failure (shown under the button), or `nil`.
+    private(set) var guvenHatasi: String?
+
+    /// "Mağazaya güven": `brew trust --tap keceli/magaza` on the brew queue, after re-checking the
+    /// tap, then a reload so the state (and the button) follow. Returns whether it worked.
+    @discardableResult
+    func magazayaGuven() async -> Bool {
+        guard !guveniliyor else { return false }
+        guveniliyor = true
+        guvenHatasi = nil
+        defer { guveniliyor = false }
+        do {
+            try await brewService.runSerialized { () async throws -> Void in
+                try await MagazaIzni.denetle()
+                _ = try await Shell.runBrewCommand(BrewKomutu.guven(), timeout: .seconds(60))
+            }
+        } catch {
+            Self.logger.error("brew trust failed: \(error.localizedDescription)")
+            guvenHatasi = (error as? KomutHatasi)?.localizedDescription
+                ?? String(localized: "Homebrew mağazaya güvenemedi. Biraz sonra yeniden deneyin.")
+            return false
+        }
+        await loadData()
+        return tapDurumu.guvenilir == true
+    }
+
+    // MARK: - Self update
+
+    /// "Bakkal güncellendi — yeniden başlat": opens the updated bundle as a new instance
+    /// (`open -n`) and quits this one. Only when no brew operation is running, so the old process
+    /// never leaves one half done. Returns `false` (and alerts) if the new copy couldn't be opened.
+    @discardableResult
+    func yenidenBaslat() async -> Bool {
+        guard !gorevSuruyor else { return false }
+        // Where brew put the new copy (normally where this one runs from).
+        let kurulu = await Task.detached(priority: .userInitiated) {
+            InstalledAppLocator.appURL(token: "bakkal", displayName: "Bakkal")
+        }.value
+        let hedef = kurulu ?? Bundle.main.bundleURL
+        do {
+            try await Shell.run(URL(fileURLWithPath: "/usr/bin/open"), ["-n", hedef.path(percentEncoded: false)],
+                                timeout: .seconds(15))
+        } catch {
+            Self.logger.error("Restart failed: \(error.localizedDescription)")
+            alert.show(title: "Bakkal yeniden başlatılamadı",
+                       message: String(localized: "Bakkal'ı Uygulamalar klasöründen kendiniz açabilirsiniz."))
+            return false
+        }
+        NSApp.terminate(nil)
+        return true
     }
 
     /// Smoke-test diagnostics: one `katalog:` line per listed cask.
@@ -306,19 +408,40 @@ final class CaskManager {
 
     /// `BAKKAL_EYLEM` was run (it runs once, after the first load).
     private var denemeEylemiYapildi = false
+    /// The `deneme:` header line was printed (once per launch).
+    private var denemeBasligiYazildi = false
 
-    /// Smoke test (`BAKKAL_EYLEM=kur|guncelle|kaldir:<token>`): runs the action through
-    /// `BrewService` — the same path as the buttons, tap check included — and prints
-    /// `eylem-bitti: <eylem> basarili|basarisiz|bulunamadi`.
+    /// Smoke test (`BAKKAL_EYLEM=kur|guncelle|kaldir|bilgi:<token>` or `guven`; only with the
+    /// root-owned marker): runs the action the way its button does — tap check included — and
+    /// prints `eylem-bitti: <eylem> basarili|basarisiz|bulunamadi`.
     private func denemeEyleminiYap() async {
-        guard !denemeEylemiYapildi,
-              let eylem = DenemeModu.ayar.eylem,
-              let hedef = DenemeModu.ayar.eylemHedefi
-        else { return }
+        guard !denemeEylemiYapildi, let eylem = DenemeModu.ayar.eylem else { return }
         denemeEylemiYapildi = true
+
+        if DenemeModu.ayar.guvenEylemi {
+            let basarili = await magazayaGuven()
+            DenemeModu.tani("eylem-bitti: \(eylem) \(basarili ? "basarili" : "basarisiz")")
+            return
+        }
+        guard let hedef = DenemeModu.ayar.eylemHedefi else { return }
 
         guard let vm = registry.viewModel(forFullToken: hedef.tamAd) else {
             DenemeModu.tani("eylem-bitti: \(eylem) bulunamadi")
+            return
+        }
+
+        if hedef.tur == "bilgi" {
+            // The Info window's path: `brew info`, then the size probe (the app's own request to
+            // the store host).
+            do {
+                let info = try await getAdditionalInfoForCask(vm)
+                let boyut = await DownloadSizeProbe.size(of: info.url, kok: magazaKoku)
+                DenemeModu.tani("boyut: \(boyut.map(String.init) ?? "yok")")
+                DenemeModu.tani("eylem-bitti: \(eylem) \(boyut != nil ? "basarili" : "basarisiz")")
+            } catch {
+                DenemeModu.tani("eylem-cikti: \(error.localizedDescription)")
+                DenemeModu.tani("eylem-bitti: \(eylem) basarisiz")
+            }
             return
         }
 
@@ -395,7 +518,7 @@ final class CaskManager {
             // Installed refresh itself failed — outdated state is unknown too, so don't let
             // UpdateView claim everything is up to date.
             self.outdatedRefreshFailed = true
-            surface.show(error: error, title: "Couldn't load installed apps", actions: loadFailureActions(surfacingIn: surface))
+            surface.show(error: error, title: "Yüklü uygulamalar okunamadı", actions: loadFailureActions(surfacingIn: surface))
             Self.logger.error("Installed-state load failure. Reason: \(error.localizedDescription)")
         }
     }

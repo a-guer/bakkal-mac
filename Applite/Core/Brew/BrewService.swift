@@ -49,6 +49,11 @@ final class BrewService {
     /// a single recovery pass.
     var recoverBrew: (@MainActor () async -> Bool)?
 
+    /// Bakkal's own cask (`kendisiMi`) was updated or reinstalled in this session: the bundle on
+    /// disk is the new version while this process still runs the old one. `YenidenBaslatView`
+    /// offers the restart.
+    private(set) var kendiGuncellendi = false
+
     /// Progress of an in-flight bulk operation, or `nil` when none. Drives an aggregate
     /// "Installing X of N…" header (see `ActiveTasksView`).
     private(set) var batchProgress: BatchProgress?
@@ -66,7 +71,7 @@ final class BrewService {
 
     /// Label shown on a cask's card while its operation is queued behind a running one.
     private var waitingLabel: String {
-        String(localized: "Waiting…", comment: "Queued brew operation label")
+        String(localized: "Sırada…", comment: "Queued brew operation label")
     }
 
     private static let logger = Logger(
@@ -92,7 +97,7 @@ final class BrewService {
             let result = await self.keceliAkisi(
                 { try BrewKomutu.kur([vm.fullToken]) },
                 vm: vm,
-                busyLabel: String(localized: "Installing", comment: "Install progress text")
+                busyLabel: String(localized: "Yükleniyor", comment: "Install progress text")
             )
 
             // Stopped by the user — no success/failure surface.
@@ -109,7 +114,7 @@ final class BrewService {
                 switch completeOutput {
                     // Network error
                 case _ where completeOutput.contains("Could not resolve host"):
-                    failureMessage = String(localized: "Couldn't download app. No internet connection, or host is unreachable.", comment: "No internet failure message")
+                    failureMessage = String(localized: "Uygulama indirilemedi: mağazaya ulaşılamıyor.", comment: "No internet failure message")
                 default:
                     // Homebrew error
                     if let result = completeOutput.firstMatch(of: /Error:(.+)/) {
@@ -121,7 +126,7 @@ final class BrewService {
                     for: vm,
                     error: error.underlying,
                     output: completeOutput,
-                    failureTitle: String(localized: "Failed to install \(vm.name)", comment: "Install failure notification title"),
+                    failureTitle: String(localized: "\(vm.name) yüklenemedi", comment: "Install failure notification title"),
                     failureMessage: failureMessage
                 )
 
@@ -131,7 +136,7 @@ final class BrewService {
             await self.showSuccess(
                 for: vm,
                 logMessage: "Successfully installed cask \(vm.token)",
-                notificationTitle: String(localized: "\(vm.name) successfully installed!", comment: "Successful app install notification")
+                notificationTitle: String(localized: "\(vm.name) yüklendi", comment: "Successful app install notification")
             )
 
             // Update state
@@ -143,7 +148,7 @@ final class BrewService {
     @discardableResult
     func uninstall(_ vm: CaskViewModel, zap: Bool = false) -> Task<Void, Never> {
         return runTask(for: vm) {
-            vm.progressState = .busy(withTask: String(localized: "Uninstalling", comment: "Uninstall progress text"))
+            vm.progressState = .busy(withTask: String(localized: "Kaldırılıyor", comment: "Uninstall progress text"))
 
             // `BrewKomutu.kaldir` always passes --force: a cask whose files are partly gone — app
             // manually trashed, a half-finished install — otherwise fails a plain uninstall and
@@ -159,7 +164,7 @@ final class BrewService {
                     for: vm,
                     error: error,
                     output: output.isEmpty ? error.localizedDescription : output,
-                    failureTitle: String(localized: "Failed to uninstall \(vm.name)", comment: "Failed app install notification title"),
+                    failureTitle: String(localized: "\(vm.name) kaldırılamadı", comment: "Failed app install notification title"),
                     failureMessage: error.localizedDescription
                 )
                 return
@@ -168,7 +173,7 @@ final class BrewService {
             await self.showSuccess(
                 for: vm,
                 logMessage: "Successfully uninstalled \(vm.fullToken)",
-                notificationTitle: String(localized: "\(vm.name) successfully uninstalled", comment: "Successful app uninstall notification")
+                notificationTitle: String(localized: "\(vm.name) kaldırıldı", comment: "Successful app uninstall notification")
             )
 
             // Update state
@@ -180,7 +185,7 @@ final class BrewService {
     @discardableResult
     func update(_ vm: CaskViewModel) -> Task<Void, Never> {
         return runTask(for: vm) {
-            let updateLabel = String(localized: "Updating", comment: "Update progress text")
+            let updateLabel = String(localized: "Güncelleniyor", comment: "Update progress text")
             vm.progressState = .busy(withTask: updateLabel)
 
             let result = await self.keceliAkisi({ try BrewKomutu.guncelle([vm.fullToken]) }, vm: vm, busyLabel: updateLabel)
@@ -196,16 +201,19 @@ final class BrewService {
                     for: vm,
                     error: error.underlying,
                     output: error.output,
-                    failureTitle: String(localized: "Failed to update \(vm.name)", comment: "Failed app update notification title"),
+                    failureTitle: String(localized: "\(vm.name) güncellenemedi", comment: "Failed app update notification title"),
                     failureMessage: error.underlying.localizedDescription
                 )
                 return
             }
 
+            // Before the success pause: the restart offer must not wait on the checkmark.
+            if kendisiMi(vm.fullToken) { self.kendiGuncellendi = true }
+
             await self.showSuccess(
                 for: vm,
                 logMessage: "Successfully updated \(vm.token)",
-                notificationTitle: String(localized: "\(vm.name) successfully updated", comment: "Successful app update notification")
+                notificationTitle: String(localized: "\(vm.name) güncellendi", comment: "Successful app update notification")
             )
 
             // Update state
@@ -216,7 +224,7 @@ final class BrewService {
     /// Reinstalls the cask
     func reinstall(_ vm: CaskViewModel) {
         runTask(for: vm) {
-            let reinstallLabel = String(localized: "Reinstalling", comment: "Reinstall progress text")
+            let reinstallLabel = String(localized: "Yeniden yükleniyor", comment: "Reinstall progress text")
             vm.progressState = .busy(withTask: reinstallLabel)
 
             let result = await self.keceliAkisi({ try BrewKomutu.yenidenKur(vm.fullToken) }, vm: vm, busyLabel: reinstallLabel)
@@ -232,16 +240,18 @@ final class BrewService {
                     for: vm,
                     error: error.underlying,
                     output: error.output,
-                    failureTitle: String(localized: "Failed to reinstall \(vm.name)", comment: "Failed reinstall notification title"),
+                    failureTitle: String(localized: "\(vm.name) yeniden yüklenemedi", comment: "Failed reinstall notification title"),
                     failureMessage: error.underlying.localizedDescription
                 )
                 return
             }
 
+            if kendisiMi(vm.fullToken) { self.kendiGuncellendi = true }
+
             await self.showSuccess(
                 for: vm,
                 logMessage: "Successfully reinstalled \(vm.fullToken)",
-                notificationTitle: String(localized: "\(vm.name) successfully reinstalled", comment: "Successful reinstall notification")
+                notificationTitle: String(localized: "\(vm.name) yeniden yüklendi", comment: "Successful reinstall notification")
             )
         }
     }
@@ -421,8 +431,8 @@ final class BrewService {
         var subcommand: String { self == .install ? "install" : "upgrade" }
         var busyLabel: String {
             self == .install
-                ? String(localized: "Installing", comment: "Install progress text")
-                : String(localized: "Updating", comment: "Update progress text")
+                ? String(localized: "Yükleniyor", comment: "Install progress text")
+                : String(localized: "Güncelleniyor", comment: "Update progress text")
         }
         /// `==> Installing Cask <token>` (install) / `==> Upgrading <token>` (update).
         var startMarker: String { self == .install ? "Installing Cask " : "Upgrading " }
@@ -509,6 +519,11 @@ final class BrewService {
         } catch {
             Self.logger.error("Batch \(kind.subcommand) refused: \(error.localizedDescription)")
             for vm in vms { vm.progressState = .failed(output: error.localizedDescription) }
+            // The cards say it too, but a refused batch must not be silent if the window is elsewhere.
+            let baslik = kind == .install
+                ? String(localized: "Toplu yükleme yapılmadı", comment: "Batch refused notification")
+                : String(localized: "Toplu güncelleme yapılmadı", comment: "Batch refused notification")
+            await sendNotification(title: baslik, body: error.localizedDescription, reason: .failure)
             return
         }
 
@@ -672,6 +687,7 @@ final class BrewService {
             if ok {
                 vm.progressState = .idle
                 succeeded += 1
+                if kind == .update, kendisiMi(vm.fullToken) { kendiGuncellendi = true }
             } else {
                 if case .failed = vm.progressState {
                     // keep the per-cask error already parsed onto the card
@@ -685,16 +701,16 @@ final class BrewService {
         // Distinct static keys per operation (don't splice a localized verb into another
         // localized string — that yields a dynamic key that can't be translated).
         let successTitle = kind == .install
-            ? String(localized: "\(succeeded) apps installed", comment: "Bulk install success notification")
-            : String(localized: "\(succeeded) apps updated", comment: "Bulk update success notification")
+            ? String(localized: "\(succeeded) uygulama yüklendi", comment: "Bulk install success notification")
+            : String(localized: "\(succeeded) uygulama güncellendi", comment: "Bulk update success notification")
 
         if failedNames.isEmpty {
             Self.logger.info("Batch \(kind.subcommand): \(succeeded) succeeded")
             await sendNotification(title: successTitle, body: "", reason: .success)
         } else {
             let title = kind == .install
-                ? String(localized: "\(succeeded) apps installed, \(failedNames.count) failed", comment: "Bulk install partial-failure notification")
-                : String(localized: "\(succeeded) apps updated, \(failedNames.count) failed", comment: "Bulk update partial-failure notification")
+                ? String(localized: "\(succeeded) uygulama yüklendi, \(failedNames.count) uygulama yüklenemedi", comment: "Bulk install partial-failure notification")
+                : String(localized: "\(succeeded) uygulama güncellendi, \(failedNames.count) uygulama güncellenemedi", comment: "Bulk update partial-failure notification")
             let names = failedNames.joined(separator: ", ")
             Self.logger.error("Batch \(kind.subcommand): \(succeeded) ok, failed: \(names)")
             // No alert: each failed cask keeps its own error row, and those rows stay in Active

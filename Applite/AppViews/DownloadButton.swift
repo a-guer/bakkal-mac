@@ -27,25 +27,25 @@ struct DownloadButton: View {
 
             caskManager.install(cask)
         } label: {
-            Label("Install", systemImage: "arrow.down")
+            Label("Yükle", systemImage: "arrow.down")
         }
         .cardActionPill()
         .disabled(cask.warning?.isDisabled ?? false)
         .alert(cask.warning?.title ?? "", isPresented: $showCaveatsAndWarnings) {
-            Button("Download Anyway") {
+            Button("Yine de yükle") {
                 caskManager.install(cask)
             }
 
-            Button("Cancel", role: .cancel) { }
+            Button("Vazgeç", role: .cancel) { }
         } message: {
             if let warning = cask.warning {
                 switch warning {
                 case .hasCaveat(let caveat):
                     Text(caveat)
                 case .deprecated(let date, let reason):
-                    Text("**This app is deprecated**\n**Reason:** \(reason)\n**Date:** \(date)")
+                    Text("**Bu uygulama artık desteklenmiyor**\n**Neden:** \(reason)\n**Tarih:** \(date)")
                 case .disabled(let date, let reason):
-                    Text("**This app is disabled**\n**Reason:** \(reason)\n**Date:** \(date)")
+                    Text("**Bu uygulama devre dışı**\n**Neden:** \(reason)\n**Tarih:** \(date)")
                 }
             }
         }

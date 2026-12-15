@@ -208,7 +208,7 @@ enum AppLaunchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .appNotFound(let name):
-            return String(localized: "Applite couldn't locate \(name) on disk",
+            return String(localized: "Bakkal, \(name) uygulamasını diskte bulamadı",
                           comment: "Error shown when an installed app's bundle can't be found to launch it (app name)")
         }
     }

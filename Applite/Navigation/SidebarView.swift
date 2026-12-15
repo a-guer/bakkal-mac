@@ -10,31 +10,22 @@ import SwiftUI
 struct SidebarView: View {
     @Environment(CaskManager.self) var caskManager
     @Binding var selection: SidebarItem?
-    
+
     var body: some View {
         List(selection: $selection) {
-            Divider()
-            
-            Label("Updates", systemImage: "square.and.arrow.down")
+            Label("Mağaza", systemImage: "storefront")
+                .tag(SidebarItem.magaza)
+
+            Label("Yüklü", systemImage: "checkmark.circle")
+                .tag(SidebarItem.yuklu)
+
+            Label("Güncellemeler", systemImage: "arrow.down.circle")
                 .badge(caskManager.outdatedCount)
-                .tag(SidebarItem.updates)
-            
-            Label("Installed", systemImage: "externaldrive.badge.checkmark")
-                .tag(SidebarItem.installed)
-            
-            Label("Active Tasks", systemImage: "gearshape")
+                .tag(SidebarItem.guncellemeler)
+
+            Label("Görevler", systemImage: "list.bullet.rectangle")
                 .badge(caskManager.activeTasks.count)
-                .tag(SidebarItem.activeTasks)
-            
-            if !caskManager.taps.isEmpty {
-                Section("Taps") {
-                    ForEach(caskManager.taps) { tap in
-                        Label(tap.title, systemImage: "spigot")
-                            .tag(SidebarItem.tap(tap: tap))
-                            .truncationMode(.head)
-                    }
-                }
-            }
+                .tag(SidebarItem.gorevler)
         }
     }
 }

@@ -12,23 +12,25 @@ import SwiftUI
 /// - Parameters:
 ///   - casks: List of ``CaskViewModel`` objects to display
 ///   - appRole: Role of the casks displayed
+///   - kendiKarti: In the installed list, lead with Bakkal's own card (which replaces its cask's)
 struct AppGridView: View {
     let casks: [CaskViewModel]
     var appRole: AppRole
+    var kendiKarti: Bool = true
 
     let columns = [
-        GridItem(.adaptive(minimum: 320))
+        GridItem(.adaptive(minimum: AppView.dimensions.width), spacing: AppView.dimensions.spacing, alignment: .leading)
     ]
 
     var body: some View {
-        // Filter out self; done once per body pass rather than as a per-row
-        // conditional inside ForEach (which wraps every row in _ConditionalContent).
-        let displayedCasks = casks.filter { $0.token != "applite" }
+        // In the installed list Bakkal is its own card, not its cask's (no "Open" on itself, no
+        // self-uninstall). Done once per body pass rather than per row.
+        let displayedCasks = appRole == .installed ? casks.filter { !kendisiMi($0.fullToken) } : casks
 
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 20) {
-                if appRole == .installed {
-                    AppliteAppView()
+            LazyVGrid(columns: columns, alignment: .leading, spacing: AppView.dimensions.spacing) {
+                if appRole == .installed && kendiKarti {
+                    BakkalKartiView()
                 }
 
                 ForEach(displayedCasks) { cask in
@@ -36,7 +38,7 @@ struct AppGridView: View {
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
             }
-            .padding()
+            .padding(20)
             // Animate cards fading/scaling in and out as they join or leave the list
             // (install/update/uninstall, search results), keyed on membership only.
             .animation(.smooth(duration: 0.35), value: displayedCasks.map(\.id))

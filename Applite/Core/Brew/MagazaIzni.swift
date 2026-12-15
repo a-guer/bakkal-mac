@@ -10,33 +10,36 @@ import OSLog
 ///
 /// Tap kurulu değilken `brew install --cask keceli/magaza/x`, Homebrew'a
 /// `github.com/keceli/homebrew-magaza`'yı (üçüncü kişi deposu) kendiliğinden tap'letir. Bu yüzden
-/// cask adı geçen her brew komutundan (kur, güncelle, yeniden kur, kaldır, bilgi, eskiler, toplu)
-/// hemen önce ``denetle()`` çağrılır: tap yeniden okunur, `komutIzinli` değilse komut çalışmaz.
+/// cask adı geçen her brew komutundan (kur, güncelle, yeniden kur, kaldır, bilgi, eskiler, toplu,
+/// güven, tazeleme) hemen önce ``denetle()`` çağrılır: tap yeniden okunur, `komutIzinli` değilse
+/// komut çalışmaz.
 enum MagazaIzni {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "MagazaIzni")
 
-    /// `brew tap-info --json keceli/magaza`. Okunamayan ya da çözülemeyen çıktı
-    /// `TapDurumu.kuruluDegil` verir (kapalı başarısız).
-    static func tapDurumuOku() async -> TapDurumu {
+    /// `brew tap-info --json keceli/magaza`. Komut başarısız olsa da çıktısında JSON varsa o
+    /// okunur; JSON yoksa `okunamadi` (geçici hata: Homebrew kilidi, zaman aşımı).
+    static func tapOku() async -> TapOkuma {
+        let cikti: String?
         do {
-            let cikti = try await Shell.runBrewCommand(BrewKomutu.tapBilgisi())
-            guard let json = jsonKesiti(cikti) else {
-                logger.error("tap-info çıktısında JSON yok")
-                return .kuruluDegil
-            }
-            return TapDurumu.coz(json)
+            cikti = try await Shell.runBrewCommand(BrewKomutu.tapBilgisi(), timeout: .seconds(30))
+        } catch ShellError.nonZeroExit(_, _, let ciktisi) {
+            cikti = ciktisi
         } catch {
             logger.error("tap-info okunamadı: \(error.localizedDescription)")
-            return .kuruluDegil
+            cikti = nil
         }
+        let okuma = TapDurumu.oku(brewCiktisi: cikti)
+        if okuma == .okunamadi {
+            logger.error("tap-info çıktısı çözülemedi")
+        }
+        return okuma
     }
 
-    /// Cask adı geçen bir brew komutundan hemen önce: tap'i yeniden okur, izin yoksa
-    /// `KomutHatasi.tapIzinsiz` fırlatır (Türkçe açıklamalı).
+    /// Cask adı geçen bir brew komutundan hemen önce: tap'i yeniden okur, izin yoksa (okunamadıysa
+    /// da) `KomutHatasi.tapIzinsiz` fırlatır (Türkçe açıklamalı). Kapalı başarısız.
     static func denetle() async throws {
-        let durum = await tapDurumuOku()
-        guard komutIzinli(durum) else {
-            logger.error("brew komutu reddedildi: tap kurulu=\(durum.kurulu), remote mağaza adresi değil ya da yok")
+        guard case .okundu(let durum) = await tapOku(), komutIzinli(durum) else {
+            logger.error("brew komutu reddedildi: tap okunamadı, kurulu değil ya da remote mağaza adresi değil")
             throw KomutHatasi.tapIzinsiz
         }
     }

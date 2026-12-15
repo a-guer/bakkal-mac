@@ -7,18 +7,22 @@
 
 import SwiftUI
 
-/// Read-only Homebrew info. Bakkal detects brew itself (`/opt/homebrew`, then `/usr/local`); there
-/// is no path selector, no own Homebrew, no tap/appdir/greedy options.
+/// Read-only Homebrew location. Bakkal detects brew on every launch (`/opt/homebrew`, then
+/// `/usr/local`); there is no path selector, no own Homebrew, no tap/appdir/greedy options.
 struct BrewSettingsView: View {
     var body: some View {
-        Form {
-            Section("Homebrew") {
-                LabeledContent("Yol") {
-                    Text(BrewPaths.currentBrewExecutable.path(percentEncoded: false))
-                        .textSelection(.enabled)
-                }
+        Section {
+            LabeledContent("Konum") {
+                Text(verbatim: BrewPaths.currentBrewExecutable.path(percentEncoded: false))
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
             }
+        } header: {
+            Text("Homebrew")
+        } footer: {
+            Text("Bakkal, Homebrew'u her açılışta kendisi bulur: önce /opt/homebrew, sonra /usr/local.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
-        .formStyle(.grouped)
     }
 }

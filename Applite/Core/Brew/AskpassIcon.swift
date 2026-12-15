@@ -26,18 +26,20 @@ enum AskpassIcon {
     @MainActor
     static func write() {
         Task.detached(priority: .utility) {
-            guard let tiff = await UygulamaSimgesi.tiff() else {
+            guard let veri = await UygulamaSimgesi.veri() else {
                 Self.logger.error("Failed to read app icon for askpass dialog")
                 return
             }
-            encodeAndWrite(tiff: tiff)
+            encodeAndWrite(imageData: veri)
         }
     }
 
-    /// Encodes the TIFF data to PNG and writes it to ``iconURL``. Runs off the main
+    /// Encodes the icon data (ICNS or TIFF) to PNG and writes it to ``iconURL``. Runs off the main
     /// actor — it touches no AppKit UI state, only the `Data` handed in.
-    private static func encodeAndWrite(tiff: Data) {
-        guard let bitmap = NSBitmapImageRep(data: tiff),
+    private static func encodeAndWrite(imageData: Data) {
+        guard let image = NSImage(data: imageData),
+              let tiff = image.tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiff),
               let png = bitmap.representation(using: .png, properties: [:]) else {
             Self.logger.error("Failed to encode app icon PNG for askpass dialog")
             return

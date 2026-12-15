@@ -25,49 +25,49 @@ struct CaskInfoWindowView: View {
     var body: some View {
         Form {
             Section {
-                infoRow("Token", info.token)
-                infoRow("Full Token", info.full_token)
-                infoRow("Tap", info.tap)
+                infoRow("Kısa ad", info.token)
+                infoRow("Tam ad", info.full_token)
+                infoRow("Mağaza", info.tap)
 
                 downloadSizeRow
 
-                linkRow("Homepage", url: info.homepage)
+                linkRow("Ana sayfa", url: info.homepage)
 
-                linkRow("Download URL", url: info.url)
+                linkRow("İndirme adresi", url: info.url)
             } header: {
-                Label("General", systemImage: "info.circle")
+                Label("Genel", systemImage: "info.circle")
             }
 
             Section {
-                infoRow("Installed Version", info.installed ?? String(localized: "Not installed", comment: "Cask info: app is not installed"))
-                infoRow("Bundle Version", info.bundle_version ?? "—")
+                infoRow("Yüklü sürüm", info.installed ?? String(localized: "Yüklü değil", comment: "Cask info: app is not installed"))
+                infoRow("Paket sürümü", info.bundle_version ?? "—")
 
                 if let installedTime = info.installed_time {
-                    infoRow("Installation Date", dateFormatter.string(from: installedTime))
+                    infoRow("Yükleme tarihi", dateFormatter.string(from: installedTime))
                 }
 
                 if let outdated = info.outdated {
-                    infoRow("Outdated", yesNo(outdated))
+                    infoRow("Güncelleme var", yesNo(outdated))
                 }
 
-                infoRow("Auto Updates", yesNo(info.auto_updates ?? false))
+                infoRow("Kendini günceller", yesNo(info.auto_updates ?? false))
             } header: {
-                Label("Installation", systemImage: "arrow.down.circle")
+                Label("Yükleme", systemImage: "arrow.down.circle")
             }
 
             if info.deprecated {
                 Section {
                     if let date = info.deprecation_date {
-                        infoRow("Date", date)
+                        infoRow("Tarih", date)
                     }
                     if let reason = info.deprecation_reason {
-                        infoRow("Reason", reason)
+                        infoRow("Neden", reason)
                     }
                     if let replacement = info.deprecation_replacement {
-                        infoRow("Replacement", replacement)
+                        infoRow("Yerine", replacement)
                     }
                 } header: {
-                    Label("Deprecated", systemImage: "exclamationmark.triangle.fill")
+                    Label("Artık desteklenmiyor", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
             }
@@ -75,16 +75,16 @@ struct CaskInfoWindowView: View {
             if info.disabled {
                 Section {
                     if let date = info.disable_date {
-                        infoRow("Date", date)
+                        infoRow("Tarih", date)
                     }
                     if let reason = info.disable_reason {
-                        infoRow("Reason", reason)
+                        infoRow("Neden", reason)
                     }
                     if let replacement = info.disable_replacement {
-                        infoRow("Replacement", replacement)
+                        infoRow("Yerine", replacement)
                     }
                 } header: {
-                    Label("Disabled", systemImage: "xmark.octagon.fill")
+                    Label("Devre dışı", systemImage: "xmark.octagon.fill")
                         .foregroundStyle(.red)
                 }
             }
@@ -111,12 +111,12 @@ struct CaskInfoWindowView: View {
     private var downloadSizeRow: some View {
         switch downloadSize {
         case .loading:
-            LabeledContent("Download Size") {
+            LabeledContent("İndirme boyutu") {
                 ProgressView()
                     .controlSize(.small)
             }
         case .known(let bytes):
-            infoRow("Download Size", bytes.formatted(.byteCount(style: .file)))
+            infoRow("İndirme boyutu", bytes.formatted(.byteCount(style: .file)))
         case .unavailable:
             EmptyView()
         }
@@ -144,8 +144,8 @@ struct CaskInfoWindowView: View {
 
     private func yesNo(_ value: Bool) -> String {
         value
-            ? String(localized: "Yes", comment: "Cask info boolean value")
-            : String(localized: "No", comment: "Cask info boolean value")
+            ? String(localized: "Evet", comment: "Cask info boolean value")
+            : String(localized: "Hayır", comment: "Cask info boolean value")
     }
 
     private let dateFormatter: DateFormatter = {

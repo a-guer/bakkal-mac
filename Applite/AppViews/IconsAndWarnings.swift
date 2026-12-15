@@ -11,15 +11,6 @@ struct IconsAndWarnings: View {
     var cask: CaskViewModel
 
     var body: some View {
-        // Show tap icon if from a third-party tap
-        if cask.tap != "homebrew/cask" {
-            InfoPopup(
-                text: "This app is from a third-party tap:\n`\(cask.tap)`",
-                sfSymbol: "spigot.fill"
-            )
-            .controlSize(.large)
-        }
-
         if let warning = cask.warning {
             Group {
                 switch warning {
@@ -32,14 +23,14 @@ struct IconsAndWarnings: View {
 
                 case .deprecated(let date, let reason):
                     InfoPopup(
-                        text: "**This app is deprecated**\n**Reason:** \(reason)\n**Date:** \(date)",
+                        text: "**Bu uygulama artık desteklenmiyor**\n**Neden:** \(reason)\n**Tarih:** \(date)",
                         sfSymbol: "exclamationmark.triangle.fill",
                         color: .orange
                     )
 
                 case .disabled(let date, let reason):
                     InfoPopup(
-                        text: "**This app is disabled**\n**Reason:** \(reason)\n**Date:** \(date)",
+                        text: "**Bu uygulama devre dışı**\n**Neden:** \(reason)\n**Tarih:** \(date)",
                         sfSymbol: "exclamationmark.triangle.fill",
                         color: .red
                     )

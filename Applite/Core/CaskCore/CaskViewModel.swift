@@ -112,21 +112,6 @@ final class CaskViewModel {
     )
 }
 
-// MARK: - Icon URLs
-
-extension CaskViewModel {
-    /// App-icon URL. The only icon source is the Keceli store (`simgeAdresi`), wired up with the
-    /// store root later; until then there is no remote icon and cards show the fallback.
-    ///
-    /// Centralized here so every icon call site shares one source.
-    var iconURL: URL? {
-        nil
-    }
-
-    /// Stable Kingfisher cache key for the icon.
-    var iconCacheKey: String { "magaza-\(token)" }
-}
-
 // MARK: -  Protocol conformances
 
 // MARK: - Identifiable

@@ -32,6 +32,10 @@ TENTE_Y0, TENTE_Y1 = 32, 44
 SERIT = [(30 + 8 * i, 30 + 8 * (i + 1)) for i in range(6)]  # 30..78, 6 şerit
 
 TUVAL = 1024  # Icon Composer tuvali (pt); ön katman PNG'si 1 px = 1 pt
+# macOS 26 simgeyi kendi yuvarlak karesinde çizer; dükkân Android'deki orandan biraz küçük durur
+# (genişliği karenin ~%60'ı), kenarlara yapışmaz. Merkez: (54, 53), dükkânın görsel ortası.
+OLCEK = 0.9
+MERKEZ = (54, 53)
 KOK = pathlib.Path(__file__).resolve().parent.parent
 SIMGE = KOK / "Applite/AppIcon.icon"
 
@@ -57,7 +61,7 @@ def sekiller():
 
 def dukkan(boyut=TUVAL):
     """Şeffaf zeminde dükkân. 108 ızgarasının ortadaki 72'lik kısmı (18..90) tuvali doldurur
-    (Android'in uyarlanabilir simgesinde görünen alan)."""
+    (Android'in uyarlanabilir simgesinde görünen alan); dükkân OLCEK ile ortada küçültülür."""
     o = 4  # örnekleme çarpanı
     n = boyut * o
     im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
@@ -65,6 +69,8 @@ def dukkan(boyut=TUVAL):
     olc = n / 72
 
     def p(x, y):
+        x = MERKEZ[0] + (x - MERKEZ[0]) * OLCEK
+        y = MERKEZ[1] + (y - MERKEZ[1]) * OLCEK + (54 - MERKEZ[1])  # tuvalin ortasına
         # örnekleme ızgarasında tam sayı: tente şeritleriyle saçakları arasında boşluk kalmaz
         return (round((x - 18) * olc), round((y - 18) * olc))
 
@@ -76,7 +82,7 @@ def dukkan(boyut=TUVAL):
             d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=renk)
         else:
             cx, cy, r = k
-            (cx, cy), r = p(cx, cy), r * olc
+            (cx, cy), r = p(cx, cy), r * olc * OLCEK
             d.pieslice((cx - r, cy - r, cx + r, cy + r), 0, 180, fill=renk)
     return im.resize((boyut, boyut), Image.LANCZOS)
 

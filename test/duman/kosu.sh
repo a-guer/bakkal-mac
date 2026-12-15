@@ -160,7 +160,27 @@ ag_baslat() {
     ) >>"$GUNLUK/ag-ornekleri.txt" &
     ORNEKLEYICI=$!
 }
-ag_bitir() { [[ -n $ORNEKLEYICI ]] && { wait "$ORNEKLEYICI" 2>/dev/null; ORNEKLEYICI=""; }; }
+ag_bitir() {
+    [[ -n $ORNEKLEYICI ]] && { wait "$ORNEKLEYICI" 2>/dev/null; ORNEKLEYICI=""; }
+    yakala_bitir
+}
+
+# lsof yalnız o an açık soketleri görür; git/curl'ün kısa bağlantıları örnekler arasında kaçabilir.
+# Tamamlayıcı olarak pktap yakalaması: her yeni TCP bağlantısının ilk paketi (SYN) ve her DNS
+# paketi, gönderen sürecin adıyla (-k NP) kaydedilir. Koşucu sudo'ya şifresiz izin verir.
+YAKALAMA=$GUNLUK/yakalama.txt
+yakala_baslat() {
+    local ad=$1
+    echo "### $ad" >>"$YAKALAMA"
+    sudo -n tcpdump -i pktap,all -k NP -n -l -tttt 2>>"$GUNLUK/yakalama.err" |
+        grep --line-buffered -E 'Flags \[S\],|\.53: |\.53 > ' |
+        sed -u "s/^/$ad /" >>"$YAKALAMA" &
+    sleep 2
+}
+yakala_bitir() {
+    sudo -n pkill -INT -f 'tcpdump -i pktap,all' 2>/dev/null || true
+    sleep 1
+}
 
 # --- Hazırlık --------------------------------------------------------------------------------
 
@@ -180,7 +200,14 @@ baska_izi() { echo "$(git -C "$BASKA_DIZIN" rev-parse HEAD) $(shasum -a 256 "$BA
 BASKA_IZI=$(baska_izi)
 baska_kurulu_degil() { ! brew list --cask --full-name 2>/dev/null | grep -qx "$BASKA"; }
 baska_dokunulmamis() { [[ $(baska_izi) == "$BASKA_IZI" ]]; }
-surum() { brew list --cask --versions "$TAM" 2>/dev/null | awk '{ print $2 }'; }
+# Kurulu sürüm, Homebrew'un kaydından (`brew info --json=v2` → installed; kurulu değilse boş).
+# Koşu 49461502237: tam adla `brew list --cask --versions` hiçbir şey yazmadı, o yüzden bu yol.
+surum() {
+    brew info --json=v2 --cask "$TAM" 2>/dev/null |
+        python3 -I -c 'import json, sys; print(json.load(sys.stdin)["casks"][0].get("installed") or "")' 2>/dev/null
+}
+# /Applications'a gerçekten konan uygulamanın kendi sürümü (Info.plist).
+uygulama_surumu() { defaults read /Applications/Ornek.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null; }
 katalog() { grep '^katalog: ' "$LOG" | sort -u; }
 
 # --- Simge servisi (bilgi) -------------------------------------------------------------------
@@ -309,6 +336,7 @@ dogrula "güvenmeden önce: tap izinli, guvenilir=false" grep -q '^tap: kurulu=t
 dogrula "katalog tam olarak $TAM (güvensiz)" test "$(katalog)" = "katalog: $TAM"
 
 brew trust --tap "$TAP"
+yakala_baslat s3b
 ac s3b-magaza BAKKAL_SAYFA=magaza
 ag_baslat s3b
 bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
@@ -324,6 +352,7 @@ dogrula "tazeleme koştu (değişiklik yok)" grep -q '^tazele: degismedi' "$LOG"
 # --- 4. Kur ----------------------------------------------------------------------------------
 
 baslik "4. Kur (BAKKAL_EYLEM=kur:ornek)"
+yakala_baslat s4
 ac s4-kur BAKKAL_SAYFA=yuklu BAKKAL_EYLEM=kur:ornek
 ag_baslat s4
 bekle_dogrula 300 '^eylem-bitti:' "eylem bitti"
@@ -332,7 +361,8 @@ kapat
 ag_bitir
 tani_goster
 dogrula "eylem-bitti: kur:ornek basarili" grep -q '^eylem-bitti: kur:ornek basarili' "$LOG"
-dogrula "brew list --cask --versions $TAM = 1.0 ($(surum))" test "$(surum)" = "1.0"
+dogrula "brew info: $TAM kurulu sürüm = 1.0 ($(surum))" test "$(surum)" = "1.0"
+dogrula "/Applications/Ornek.app sürümü = 1.0 ($(uygulama_surumu))" test "$(uygulama_surumu)" = "1.0"
 dogrula "/Applications/Ornek.app var" test -d /Applications/Ornek.app
 dogrula "$BASKA kurulu değil" baska_kurulu_degil
 
@@ -344,6 +374,7 @@ TAP_DIZIN=$(brew --repository "$TAP")
 bilgi "yerel tap kopyası Bakkal'dan önce: $(git -C "$TAP_DIZIN" log -1 --format='%h %s')"
 dogrula "yerel tap hâlâ 1.0'da (brew update yapılmadı)" test "$(git -C "$TAP_DIZIN" log -1 --format=%s)" = "ornek 1.0"
 
+yakala_baslat s5a
 ac s5a-guncellemeler BAKKAL_SAYFA=guncellemeler
 ag_baslat s5a
 bekle_dogrula 120 '^yukleme-bitti' "yükleme bitti"
@@ -358,6 +389,7 @@ dogrula "kurulu: $TAM" grep -qx "kurulu: $TAM" "$LOG"
 dogrula "eski: $TAM" grep -qx "eski: $TAM" "$LOG"
 dogrula "eski listesinde başka bir şey yok" test "$(grep '^eski: ' "$LOG" | sort -u)" = "eski: $TAM"
 
+yakala_baslat s5b
 ac s5b-guncelle BAKKAL_SAYFA=guncellemeler BAKKAL_EYLEM=guncelle:ornek
 ag_baslat s5b
 bekle_dogrula 300 '^eylem-bitti:' "eylem bitti"
@@ -366,7 +398,8 @@ kapat
 ag_bitir
 tani_goster
 dogrula "eylem-bitti: guncelle:ornek basarili" grep -q '^eylem-bitti: guncelle:ornek basarili' "$LOG"
-dogrula "brew list --cask --versions $TAM = 1.1 ($(surum))" test "$(surum)" = "1.1"
+dogrula "brew info: $TAM kurulu sürüm = 1.1 ($(surum))" test "$(surum)" = "1.1"
+dogrula "/Applications/Ornek.app sürümü = 1.1 ($(uygulama_surumu))" test "$(uygulama_surumu)" = "1.1"
 dogrula "$BASKA kurulu değil" baska_kurulu_degil
 dogrula "$BASKA tap'i ve cask dosyası dokunulmamış" baska_dokunulmamis
 
@@ -378,6 +411,7 @@ touch "$ORNEK"
 # Olumlu denetim: örnekleyici gerçekten görüyor mu? Yavaşlatılmış bir indirme (yaklaşık 5 sn)
 # aynı işlevle örneklenir ve fikstürün ucu görünmelidir.
 head -c 1000000 /dev/urandom >"$FIKSTUR/sunucu/kontrol.bin"
+yakala_baslat kontrol
 (curl -s --limit-rate 200k -o /dev/null "$KOK/kontrol.bin"; true) &
 PID=$!
 ag_baslat kontrol
@@ -406,6 +440,37 @@ if [[ -n $alt_yabanci ]]; then
 else
     iyi "alt süreçler yalnız $IP:$PORT ile konuştu (örneklenenler)"
 fi
+
+# pktap yakalaması: yeni bağlantılar (SYN) ve DNS, süreç adıyla.
+bilgi "pktap yakalaması: $(grep -vc '^###' "$YAKALAMA" || true) satır ($(head -c 300 "$GUNLUK/yakalama.err" 2>/dev/null | tr '\n' ' '))"
+yakalama_uclari() {  # <aşama-deseni> → "süreç hedef" satırları (hedef: a.b.c.d.port ya da v6)
+    awk -v desen="$1" '$1 ~ desen && $1 != "###" {
+        sur = "?"; if (match($0, /proc [^,)]+/)) sur = substr($0, RSTART + 5, RLENGTH - 5)
+        sub(/:[0-9]+$/, "", sur)
+        hedef = "?"; if (match($0, / > [^ ]+:/)) hedef = substr($0, RSTART + 3, RLENGTH - 4)
+        print sur, hedef }' "$YAKALAMA" | sort | uniq -c | sort -rn
+}
+kontrol_uclari=$(yakalama_uclari '^kontrol$')
+if printf '%s\n' "$kontrol_uclari" | grep -q "curl $IP.$PORT\$"; then
+    iyi "yakalama olumlu denetimi: curl → $IP.$PORT süreç adıyla görüldü"
+    uygulama_uclari=$(yakalama_uclari '^s(3b|4|5a|5b)$')
+    bilgi "uygulama açılışları sırasında yeni bağlantılar / DNS (adet süreç hedef):"
+    printf '%s\n' "${uygulama_uclari:-(hiç)}" | sed 's/^/      /'
+    # Bakkal'ın süreç ağacındaki adlar; koşucunun kendi trafiği (Runner.Worker vb.) bilgi olarak kalır.
+    agac='^(Applite|git|git-remote-http|git-remote-https|curl|ruby|brew|bash|sh|zsh|env|hdiutil|ditto|xattr|mdls|codesign)$'
+    agac_yabanci=$(printf '%s\n' "$uygulama_uclari" | awk -v a="$agac" -v u="$IP.$PORT" 'NF == 3 && $2 ~ a && $3 != u' || true)
+    dogrula "Bakkal ve alt süreçleri (git, brew, curl, ruby) yalnız $IP.$PORT'a bağlandı, DNS sorgusu yok" \
+        test -z "$agac_yabanci"
+    [[ -n $agac_yabanci ]] && printf '%s\n' "$agac_yabanci" | sed 's/^/      YABANCI: /'
+    if printf '%s\n' "$uygulama_uclari" | awk -v u="$IP.$PORT" 'NF == 3 && $3 == u' | grep -q .; then
+        iyi "alt süreçlerin fikstür bağlantıları yakalandı (yakalama gerçekten görüyor)"
+    fi
+else
+    bilgi "UYARI: pktap yakalaması çalışmadı; alt süreçler yalnız lsof örnekleriyle denetlendi"
+    echo "::warning::duman: pktap yakalaması çalışmadı"
+    printf '%s\n' "$kontrol_uclari" | head -5 | sed 's/^/      /'
+fi
+
 bilgi "sunucu günlüğü (fikstüre gelen istekler, ilk 60):"
 grep -E '"(GET|HEAD) ' "$FIKSTUR/sunucu.log" | head -60 | sed 's/^/      /'
 cp "$FIKSTUR/sunucu.log" "$GUNLUK/sunucu.log"

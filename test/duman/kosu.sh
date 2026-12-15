@@ -308,6 +308,17 @@ hata=0   # yoklamada ilk yolun başarısızlığı senaryoları kırmızı yapma
 # --- Yardımcılar (senaryolar) ----------------------------------------------------------------
 
 ilk_satir() { grep -nE "$1" "$LOG" | head -1 | cut -d: -f1; }  # <ERE>: ilk eşleşen satırın numarası
+# Yüklü sayfası, ekran görüntüsü anındaki hâli: sayfanın son `yuklu:` satırı (alt başlık sayısı
+# ve tam sayfa durum) ile ızgaranın son `izgara: yuklu` satırı (gerçekten dizilen kartlar).
+yuklu_dogrula() { # <beklenen yuklu: satırı> <beklenen kart sayısı>
+    local sayfa izgara
+    sayfa=$(grep '^yuklu: ' "$LOG" | tail -1)
+    izgara=$(grep '^izgara: yuklu ' "$LOG" | tail -1)
+    bilgi "ekrandaki Yüklü: ${sayfa:-(yok)} | ${izgara:-(yok)}"
+    dogrula "Yüklü sayfası: $1" test "$sayfa" = "$1"
+    dogrula "alt başlık sayısı = ızgaradaki kart sayısı = $2" test "$izgara" = "izgara: yuklu kart=$2"
+    dogrula "tam sayfa boş durum yok (Bakkal kartı görünürken)" test -z "$(printf '%s\n' "$sayfa" | grep -v 'bakkal=evet .*tam-sayfa=yok$')"
+}
 tap_guvenilir() {
     brew tap-info --json "$TAP" 2>/dev/null |
         python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0].get("trusted"))' 2>/dev/null
@@ -444,6 +455,7 @@ baslik "4. Kur (BAKKAL_EYLEM=kur:ornek)"
 ac s4-kur BAKKAL_SAYFA=yuklu BAKKAL_EYLEM=kur:ornek
 bekle_dogrula 300 '^eylem-bitti:' "eylem bitti"
 EKRAN_BEKLE=3 ekran yuklu
+yuklu_dogrula "yuklu: kart=2 bakkal=evet ipucu=hayir tam-sayfa=yok" 2
 kapat
 tani_goster
 dogrula "eylem-bitti: kur:ornek basarili" grep -q '^eylem-bitti: kur:ornek basarili' "$LOG"
@@ -600,6 +612,8 @@ baslik "8. Kaldır (BAKKAL_EYLEM=kaldir:ornek, sunucu kapalıyken)"
 ac s8-kaldir BAKKAL_SAYFA=yuklu BAKKAL_EYLEM=kaldir:ornek
 bekle_dogrula 180 '^eylem-bitti:' "eylem bitti"
 EKRAN_BEKLE=3 ekran kaldirildi
+yuklu_dogrula "yuklu: kart=1 bakkal=evet ipucu=evet tam-sayfa=yok" 1
+dogrula "Bakkal'ın altında satır içi not göründü" grep -qx 'yuklu-notu: gorunur' "$LOG"
 kapat
 tani_goster
 dogrula "eylem-bitti: kaldir:ornek basarili" grep -q '^eylem-bitti: kaldir:ornek basarili' "$LOG"

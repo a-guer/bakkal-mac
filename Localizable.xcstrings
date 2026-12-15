@@ -665,16 +665,6 @@
         }
       }
     },
-    "Henüz yüklü uygulama yok" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Henüz yüklü uygulama yok"
-          }
-        }
-      }
-    },
     "Hepsini güncelle" : {
       "localizations" : {
         "tr" : {
@@ -970,12 +960,22 @@
         }
       }
     },
-    "Mağaza'dan yüklediğiniz uygulamalar burada görünür." : {
+    "Mağaza'dan yüklediğiniz uygulamalar burada, Bakkal'ın yanında görünür." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mağaza'dan yüklediğiniz uygulamalar burada görünür."
+            "value" : "Mağaza'dan yüklediğiniz uygulamalar burada, Bakkal'ın yanında görünür."
+          }
+        }
+      }
+    },
+    "Mağaza'ya git" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mağaza'ya git"
           }
         }
       }

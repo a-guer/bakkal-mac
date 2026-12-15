@@ -14,7 +14,7 @@ struct InstalledView: View {
 
     @State private var aranan = ""
 
-    /// Installed apps other than Bakkal itself.
+    /// Installed store apps other than Bakkal itself.
     private var digerleri: [CaskViewModel] { casks.filter { !kendisiMi($0.fullToken) } }
 
     private var suzulmus: [CaskViewModel] {
@@ -25,37 +25,31 @@ struct InstalledView: View {
         }
     }
 
-    /// Store apps installed besides Bakkal (whose own card always leads the list).
-    private var altBaslik: Text {
-        digerleri.isEmpty ? Text(verbatim: "") : Text("\(digerleri.count) uygulama")
-    }
-
     var body: some View {
         let liste = suzulmus
+        let sayfa = YukluSayfasi(digerleri: digerleri.count, eslesen: liste.count,
+                                 aramaVar: !aranan.trimmingCharacters(in: .whitespaces).isEmpty)
         Group {
-            if !aranan.isEmpty && liste.isEmpty {
+            if sayfa.sonucYok {
                 ContentUnavailableView(
                     "Sonuç yok",
                     systemImage: "magnifyingglass",
                     description: Text("“\(aranan)” ile eşleşen yüklü bir uygulama yok.")
                 )
             } else {
-                AppGridView(casks: liste, appRole: .installed, kendiKarti: aranan.isEmpty)
-                    .overlay {
-                        if digerleri.isEmpty && aranan.isEmpty {
-                            ContentUnavailableView(
-                                "Henüz yüklü uygulama yok",
-                                systemImage: "square.and.arrow.down",
-                                description: Text("Mağaza'dan yüklediğiniz uygulamalar burada görünür.")
-                            )
-                            .allowsHitTesting(false)
-                        }
-                    }
+                // Bakkal alone: a line under its card says where store apps appear, rather than a
+                // full-page "nothing installed" beside a card that is plainly there.
+                AppGridView(casks: liste, appRole: .installed, kendiKarti: sayfa.bakkalKarti,
+                            yalnizBakkalNotu: sayfa.ipucu)
             }
         }
         .navigationTitle("Yüklü")
-        .navigationSubtitle(altBaslik)
+        // The count is the cards on screen (Bakkal's own card included).
+        .navigationSubtitle(sayfa.kartSayisi > 0 ? Text("\(sayfa.kartSayisi) uygulama") : Text(verbatim: ""))
         .searchable(text: $aranan, placement: .toolbar, prompt: "Yüklülerde ara")
+        // Smoke test: what the page shows.
+        .onAppear { DenemeModu.tani(sayfa.tani) }
+        .onChange(of: sayfa) { _, yeni in DenemeModu.tani(yeni.tani) }
     }
 }
 

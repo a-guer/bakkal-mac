@@ -86,11 +86,8 @@ enum TazelemeHatasi: String, Equatable, Sendable {
     static func sinifla(gitCiktisi: String) -> TazelemeHatasi {
         let metin = gitCiktisi.lowercased()
         let gitYokIzleri = ["invalid active developer path", "xcrun: error", "no developer tools"]
-        let ulasilamadiIzleri = [
-            "unable to access", "could not resolve host", "couldn't connect", "failed to connect",
-            "connection refused", "connection timed out", "operation timed out", "timed out",
-            "network is unreachable", "no route to host", "rpc failed", "repository '",
-        ]
+        // Ortak ağ izleri (`agIzleri`) ve git'in kendi "sunucuya erişilemedi" biçimleri.
+        let ulasilamadiIzleri = agIzleri + ["unable to access", "rpc failed", "repository '"]
         let yerelIzleri = [
             "not possible to fast-forward", "diverging branches", "would be overwritten by merge",
             "local changes", "unmerged files", "not concluded your merge", "unrelated histories",

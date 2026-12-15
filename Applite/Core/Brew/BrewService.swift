@@ -113,19 +113,7 @@ final class BrewService {
 
             if case .failure(let error) = result {
                 let completeOutput = error.output
-                var failureMessage = error.underlying.localizedDescription
-
-                // Show a more helpful message in specific cases
-                switch completeOutput {
-                    // Network error
-                case _ where completeOutput.contains("Could not resolve host"):
-                    failureMessage = String(localized: "Uygulama indirilemedi: mağazaya ulaşılamıyor.", comment: "No internet failure message")
-                default:
-                    // Homebrew error
-                    if let result = completeOutput.firstMatch(of: /Error:(.+)/) {
-                        failureMessage = String(result.1)
-                    }
-                }
+                let failureMessage = self.basarisizlikIletisi(error.underlying, cikti: completeOutput)
 
                 await self.showFailure(
                     for: vm,
@@ -174,7 +162,7 @@ final class BrewService {
                     error: error,
                     output: output.isEmpty ? error.localizedDescription : output,
                     failureTitle: String(localized: "\(vm.name) kaldırılamadı", comment: "Failed app install notification title"),
-                    failureMessage: error.localizedDescription
+                    failureMessage: self.basarisizlikIletisi(error, cikti: output)
                 )
                 return
             }
@@ -211,7 +199,7 @@ final class BrewService {
                     error: error.underlying,
                     output: error.output,
                     failureTitle: String(localized: "\(vm.name) güncellenemedi", comment: "Failed app update notification title"),
-                    failureMessage: error.underlying.localizedDescription
+                    failureMessage: self.basarisizlikIletisi(error.underlying, cikti: error.output)
                 )
                 return
             }
@@ -250,7 +238,7 @@ final class BrewService {
                     error: error.underlying,
                     output: error.output,
                     failureTitle: String(localized: "\(vm.name) yeniden yüklenemedi", comment: "Failed reinstall notification title"),
-                    failureMessage: error.underlying.localizedDescription
+                    failureMessage: self.basarisizlikIletisi(error.underlying, cikti: error.output)
                 )
                 return
             }
@@ -839,6 +827,30 @@ final class BrewService {
         await sendNotification(title: notificationTitle, body: notificationMessage, reason: .success)
     }
 
+    /// The notification body for a failed single-cask command. The store is reached by IP, so brew's
+    /// raw output names its address: a refused/unreachable/timed-out connection becomes the Turkish
+    /// "unreachable" text (`BasarisizKomut`, the same traces as the store refresh), brew's own
+    /// `Error:` line is shown with every URL and address stripped, and a bare non-zero exit (whose
+    /// description embeds the whole output) gets a Turkish pointer to the card's terminal output.
+    /// Our own refusals (`KomutHatasi`) are already Turkish and address-free.
+    private func basarisizlikIletisi(_ error: Error, cikti: String) -> String {
+        if let komut = error as? KomutHatasi { return komut.localizedDescription }
+        var metin = cikti
+        if metin.isEmpty, case .nonZeroExit(_, _, let ciktisi)? = error as? ShellError { metin = ciktisi }
+        switch BasarisizKomut.sinifla(cikti: metin) {
+        case .ulasilamadi:
+            return String(localized: "Uygulama indirilemedi: mağazaya ulaşılamıyor.", comment: "No internet failure message")
+        case .brewHatasi(let satir):
+            return satir
+        case .bilinmiyor:
+            if case .nonZeroExit? = error as? ShellError {
+                return String(localized: "Homebrew işlemi tamamlayamadı. Ayrıntılar uygulama kartındaki terminal çıktısında.",
+                              comment: "Failure message when brew exited without a recognisable error line")
+            }
+            return adresleriAyikla(error.localizedDescription)
+        }
+    }
+
     /// Registers a failed task on the cask itself, and notifies.
     ///
     /// Deliberately raises no alert: the card's `.failed` row already reports this where the user is
@@ -855,6 +867,7 @@ final class BrewService {
         Self.logger.error("\(failureTitle)\nError: \(error.localizedDescription)\nOutput: \(output)")
 
         vm.progressState = .failed(output: output)
+        DenemeModu.tani("hata-iletisi: \(vm.fullToken) \(failureMessage)")
 
         await sendNotification(title: failureTitle, body: failureMessage, reason: .failure)
     }
